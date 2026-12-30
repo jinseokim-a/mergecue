@@ -35,14 +35,28 @@ jobs:
       - run: npm run check
       - run: node scripts/site.mjs --check
       - run: npm test
+      - name: Install from Git with no pre-existing node_modules
+        if: matrix.node == 24 && matrix.os == 'ubuntu-latest'
+        shell: bash
+        run: |
+          mkdir "$RUNNER_TEMP/source" "$RUNNER_TEMP/from-git"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/source"
+          cd "$RUNNER_TEMP/source"
+          git init -q --template= -b main
+          git add .
+          git -c user.name=MergeCue -c user.email=ci@example.invalid commit -qm 'Seed install fixture'
+          cd "$RUNNER_TEMP/from-git"
+          npm install --ignore-scripts --no-audit --no-fund "git+file://$RUNNER_TEMP/source"
+          node_modules/.bin/mergecue demo --format json > demo.json
+          node -e "const r = require('./demo.json'); if (!r.findings[0].interaction) process.exit(1)"
       - name: Install the tarball offline and run from another directory
         shell: bash
         run: |
-          archive=$(npm pack --silent --ignore-scripts --pack-destination "$RUNNER_TEMP")
+          archive=$(node scripts/pack.mjs "$RUNNER_TEMP")
           cd "$RUNNER_TEMP"
           mkdir consumer
           cd consumer
-          npm install --offline --ignore-scripts --no-audit --no-fund "../$archive"
+          npm install --cache "$RUNNER_TEMP/empty-cache" --offline --ignore-scripts --no-audit --no-fund "../$archive"
           node_modules/.bin/mergecue demo --html demo.html --format json > demo.json
           node -e "const r = require('./demo.json'); if (!r.exhaustive || r.checks.length !== 8 || !r.findings[0].interaction) process.exit(1)"
           node_modules/.bin/mergecue demo --fixed

@@ -20,7 +20,8 @@
     "test": "node --test",
     "demo": "node bin/mergecue.mjs demo",
     "check": "node scripts/check.mjs",
-    "build:demo": "node scripts/site.mjs"
+    "build:demo": "node scripts/site.mjs",
+    "pack:release": "node scripts/pack.mjs"
   },
   "keywords": [
     "git",
@@ -41,8 +42,5 @@
   "homepage": "https://github.com/jinseokim-a/mergecue#readme",
   "bugs": {
     "url": "https://github.com/jinseokim-a/mergecue/issues"
-  },
-  "bundleDependencies": [
-    "@babel/parser"
-  ]
+  }
 }
