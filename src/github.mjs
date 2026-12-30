@@ -1,3 +1,4 @@
+import { isUtf8 } from 'node:buffer';
 import childProcess from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { devNull, tmpdir } from 'node:os';
@@ -9,11 +10,26 @@ class GitHubError extends Error {
 
 const repositoryPattern = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?\/[A-Za-z0-9_.-]{1,100}$/;
 
-function selection(repository, numbers) {
+function validateRepository(repository) {
   if (typeof repository !== 'string' || !repositoryPattern.test(repository) ||
       /\/(?:\.|\.\.)$|\.git$/i.test(repository)) {
     throw new GitHubError('Expected a GitHub repository in OWNER/REPO form, not a URL or path.');
   }
+}
+
+function matchesRepository(repository, name) {
+  return typeof name === 'string' && repositoryPattern.test(name) && name.toLowerCase() === repository.toLowerCase();
+}
+
+function githubToken() {
+  const token = process.env.MERGECUE_GITHUB_TOKEN;
+  if (token && (token.length > 4096 || !/^[A-Za-z0-9._~+/-]+=*$/.test(token))) {
+    throw new GitHubError('Invalid MERGECUE_GITHUB_TOKEN. Check for whitespace or unexpected characters.');
+  }
+  return token;
+}
+
+function selection(numbers) {
   if (!Array.isArray(numbers) || numbers.length < 1 || numbers.length > 20) {
     throw new GitHubError('Select 1 to 20 GitHub pull requests.');
   }
@@ -26,15 +42,16 @@ function selection(repository, numbers) {
   return ids;
 }
 
-function httpFailure(status, id) {
+function httpFailure(status, subject) {
   let hint = 'Check the repository and try again.';
-  if (status === 404) hint = 'Check OWNER/REPO, the PR number and repository access.';
+  if (status === 404) hint = subject === 'PR discovery' ? 'Check OWNER/REPO and repository access.'
+    : 'Check OWNER/REPO, the PR number and repository access.';
   if (status === 401) hint = 'Check MERGECUE_GITHUB_TOKEN.';
   if (status === 403 || status === 429) hint = 'Check access or rate limits and retry later.';
-  return new GitHubError(`GitHub returned HTTP ${status} for PR #${id}. ${hint}`);
+  return new GitHubError(`GitHub returned HTTP ${status} for ${subject}. ${hint}`);
 }
 
-async function requestPull(repository, id, token) {
+async function request(path, token, subject = 'PR discovery') {
   const headers = {
     Accept: 'application/vnd.github+json',
     'User-Agent': 'MergeCue',
@@ -43,55 +60,127 @@ async function requestPull(repository, id, token) {
   if (token) headers.Authorization = `Bearer ${token}`;
   const signal = AbortSignal.timeout(15_000);
   try {
-    const response = await fetch(`https://api.github.com/repos/${repository}/pulls/${id}`, {
+    const response = await fetch(`https://api.github.com/repos/${path}`, {
       method: 'GET', headers, redirect: 'error', credentials: 'omit', signal,
     });
     if (response.status !== 200) {
       await response.body?.cancel();
-      throw httpFailure(response.status, id);
+      throw httpFailure(response.status, subject);
     }
     // Count decoded bytes, not Content-Length: the response may be compressed.
     const chunks = [];
     let size = 0;
     for await (const chunk of response.body) {
       size += chunk.byteLength;
-      if (size > 2 * 1024 * 1024) throw new GitHubError(`GitHub response for PR #${id} exceeds 2 MiB.`);
+      if (size > 2 * 1024 * 1024) throw new GitHubError(`GitHub response for ${subject} exceeds 2 MiB.`);
       chunks.push(chunk);
     }
-    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    const body = Buffer.concat(chunks);
+    if (!isUtf8(body)) throw new SyntaxError('Invalid UTF-8');
+    return JSON.parse(body.toString('utf8'));
   } catch (error) {
     // Neither transport errors nor JSON parse errors are safe to print verbatim.
     if (error instanceof GitHubError) throw error;
-    if (signal.aborted) throw new GitHubError(`GitHub request for PR #${id} timed out. Retry later.`);
-    if (error instanceof SyntaxError) throw new GitHubError(`Invalid JSON from GitHub for PR #${id}.`);
-    throw new GitHubError(`Cannot read PR #${id} from GitHub. Check connectivity and OWNER/REPO; redirects are disabled.`);
+    if (signal.aborted) throw new GitHubError(`GitHub request for ${subject} timed out. Retry later.`);
+    if (error instanceof SyntaxError) throw new GitHubError(`Invalid JSON from GitHub for ${subject}.`);
+    throw new GitHubError(`Cannot read ${subject} from GitHub. Check connectivity and OWNER/REPO; redirects are disabled.`);
   }
+}
+
+function validateBranch(ref) {
+  if (typeof ref !== 'string' || !ref.length || ref.length > 1024 || !ref.isWellFormed() ||
+      ref === '@' || ref === 'HEAD' || ref.startsWith('-') || ref.endsWith('.') ||
+      /[\p{Cc}\p{Cf}\p{Zl}\p{Zp} ~^:?*\[\\]|\.\.|@\{/u.test(ref)) {
+    throw new GitHubError('Invalid GitHub base branch name.');
+  }
+  for (const part of ref.split('/')) {
+    if (!part || part.startsWith('.') || part.endsWith('.lock')) throw new GitHubError('Invalid GitHub base branch name.');
+  }
+}
+
+function validState(pr) {
+  return (pr.state === 'open' || pr.state === 'closed') &&
+    (pr.merged === undefined || typeof pr.merged === 'boolean') &&
+    (pr.state !== 'open' || (!pr.merged && pr.merged_at == null));
+}
+
+export async function discoverPullRequests(repository, options = {}) {
+  validateRepository(repository);
+  if (!options || typeof options !== 'object' || Array.isArray(options)) {
+    throw new GitHubError('Invalid PR discovery options.');
+  }
+  let { base, limit = 4 } = options;
+  if (!Number.isInteger(limit) || limit < 1 || limit > 20) {
+    throw new GitHubError('PR limit must be an integer from 1 to 20.');
+  }
+  const token = githubToken();
+  if (base === undefined) {
+    const info = await request(repository, token);
+    if (info?.full_name !== undefined && !matchesRepository(repository, info.full_name)) {
+      throw new GitHubError('GitHub returned a mismatched repository.');
+    }
+    base = info?.default_branch;
+  }
+  validateBranch(base);
+  const pageSize = 20;
+  const query = new URLSearchParams({ state: 'open', base, sort: 'created', direction: 'asc', per_page: pageSize });
+  const numbers = new Set();
+  let fullPage = false;
+  for (let page = 1; page <= 5; page++) {
+    const pulls = await request(`${repository}/pulls?${query}&page=${page}`, token);
+    if (!Array.isArray(pulls) || pulls.length > pageSize) throw new GitHubError('Invalid GitHub pull request list.');
+    for (const pr of pulls) {
+      if (!Number.isSafeInteger(pr?.number) || pr.number < 1 || typeof pr.draft !== 'boolean' ||
+          !validState(pr)) {
+        throw new GitHubError('Invalid GitHub pull request data.');
+      }
+      if (!matchesRepository(repository, pr.base?.repo?.full_name)) {
+        throw new GitHubError('GitHub returned a mismatched base repository.');
+      }
+      validateBranch(pr.base.ref);
+      if (pr.state === 'open' && !pr.draft && pr.base.ref === base) numbers.add(String(pr.number));
+    }
+    // A full page may have a successor. Don't request it just to prove truncation.
+    fullPage = pulls.length === pageSize;
+    if (!fullPage || numbers.size >= limit) break;
+  }
+  return { base, numbers: [...numbers].slice(0, limit), truncated: fullPage || numbers.size > limit };
 }
 
 function validSha(sha) {
   return typeof sha === 'string' && /^[0-9a-f]{40}$/.test(sha) && !/^0+$/.test(sha);
 }
 
-async function readPulls(repository, ids, token) {
+// An open PR can describe an older base commit than the current branch tip.
+// Confirm stale metadata against the exact branch, never the first PR's date.
+async function branchTip(repository, branch, token) {
+  validateBranch(branch);
+  const path = branch.split('/').map(encodeURIComponent).join('/');
+  const live = await request(`${repository}/git/ref/heads/${path}`, token, 'the base branch');
+  if (live?.ref !== 'refs/heads/' + branch || live.object?.type !== 'commit' || !validSha(live.object.sha)) {
+    throw new GitHubError('The base branch moved or GitHub returned an invalid reference. Retry the analysis.');
+  }
+  return live.object.sha;
+}
+
+async function readPulls(repository, ids, token, target) {
   const pulls = [];
   for (const id of ids) {
-    const pr = await requestPull(repository, id, token);
+    const pr = await request(`${repository}/pulls/${id}`, token, `PR #${id}`);
     const base = pr?.base;
-    const name = base?.repo?.full_name;
-    if (pr?.number !== Number(id) || typeof name !== 'string' || !repositoryPattern.test(name) ||
-        name.toLowerCase() !== repository.toLowerCase()) {
+    if (pr?.number !== Number(id) || !matchesRepository(repository, base?.repo?.full_name)) {
       throw new GitHubError(`GitHub returned a mismatched repository or PR number for #${id}.`);
     }
-    if (pr.state !== 'open' || pr.merged === true) throw new GitHubError(`PR #${id} is not open.`);
+    if (pr.state !== 'open' || !validState(pr)) throw new GitHubError(`PR #${id} is not open.`);
+    if (target !== undefined && (pr.draft !== false || base.ref !== target)) {
+      throw new GitHubError(`PR #${id} changed draft status or target branch after selection. Retry the analysis.`);
+    }
     if (!validSha(base.sha) || !validSha(pr.head?.sha) || typeof base.ref !== 'string' ||
         !base.ref.isWellFormed() || base.ref.length > 1024 || base.ref.includes('\0') || base.ref.startsWith('-')) {
       throw new GitHubError(`Invalid GitHub base branch or commit SHA for PR #${id}.`);
     }
     if (pulls.length && base.ref !== pulls[0].base.ref) {
       throw new GitHubError(`PR #${id} targets a different branch. Select PRs with the same base branch.`);
-    }
-    if (pulls.length && base.sha !== pulls[0].base.sha) {
-      throw new GitHubError('The base branch moved between GitHub requests. Retry the analysis.');
     }
     pulls.push({ id, base: { ref: base.ref, sha: base.sha }, sha: pr.head.sha });
   }
@@ -139,20 +228,23 @@ function fetchAuth(token) {
   };
 }
 
-function verifyCommit(git, branch, sha) {
-  const actual = git(['rev-parse', '--verify', `refs/heads/${branch}^{commit}`],
+function commitAt(git, branch) {
+  return git(['rev-parse', '--verify', `refs/heads/${branch}^{commit}`],
     `Cannot resolve ${branch} to a commit. Check that the PRs are still open and retry.`);
-  if (actual !== sha) throw new GitHubError(`${branch} moved since the GitHub request. Retry the analysis.`);
 }
 
-export async function fetchPullRequests(repository, numbers) {
-  const ids = selection(repository, numbers);
-  const token = process.env.MERGECUE_GITHUB_TOKEN;
-  if (token && (token.length > 4096 || !/^[A-Za-z0-9._~+/-]+=*$/.test(token))) {
-    throw new GitHubError('Invalid MERGECUE_GITHUB_TOKEN. Check for whitespace or unexpected characters.');
-  }
-  const pulls = await readPulls(repository, ids, token);
+function verifyCommit(git, branch, sha) {
+  if (commitAt(git, branch) !== sha) throw new GitHubError(`${branch} moved since the GitHub request. Retry the analysis.`);
+}
+
+export async function fetchPullRequests(repository, numbers, { target } = {}) {
+  validateRepository(repository);
+  const ids = selection(numbers);
+  const token = githubToken();
+  const pulls = await readPulls(repository, ids, token, target);
   const { base } = pulls[0];
+  const mixed = pulls.some(pr => pr.base.sha !== base.sha);
+  const expectedBase = mixed ? await branchTip(repository, base.ref, token) : base.sha;
   const cwd = mkdtempSync(resolve(tmpdir(), 'mergecue-github-'));
   let disposed = false;
   function dispose() {
@@ -171,7 +263,10 @@ export async function fetchPullRequests(repository, numbers) {
       `refs/heads/${base.ref}:refs/heads/base`,
       ...ids.map(id => `refs/pull/${id}/head:refs/heads/pr/${id}`),
     ], 'Cannot fetch from GitHub. Check access, the repository name and whether the base or PR refs moved.', fetchAuth(token));
-    verifyCommit(git, 'base', base.sha);
+    const actualBase = commitAt(git, 'base');
+    if (actualBase !== expectedBase && (mixed || actualBase !== await branchTip(repository, base.ref, token))) {
+      throw new GitHubError('The base moved since the GitHub request. Retry the analysis.');
+    }
     for (const { id, sha } of pulls) {
       verifyCommit(git, `pr/${id}`, sha);
       git(['merge-base', 'refs/heads/base', `refs/heads/pr/${id}`],

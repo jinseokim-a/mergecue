@@ -251,7 +251,9 @@ test('discards Git diagnostics, including credentials and object data, and clean
 
 test('cleans up after a moved branch, moved PR, missing pull ref or unrelated history', async t => {
   let snapshot;
-  const box = sandbox(t, id => Response.json(pull(id, snapshot)));
+  const box = sandbox(t, id => Response.json(id === 'v1'
+    ? { ref: 'refs/heads/release/v1', object: { type: 'commit', sha: snapshot.base } }
+    : pull(id, snapshot)));
   const commits = history(box.origin);
   for (const [id, overrides, reason] of [
     ['41', { base: commits.root }, /base moved/], ['42', { 42: commits[41] }, /pr\/42 moved/],
@@ -261,4 +263,64 @@ test('cleans up after a moved branch, moved PR, missing pull ref or unrelated hi
     await assert.rejects(fetchPullRequests(repository, [id]), reason);
     assert.deepEqual(readdirSync(box.root), ['origin']);
   }
+});
+
+test('different historical base SHAs and equally stale PRs use the current verified branch tip', async t => {
+  const box = sandbox(t, id => {
+    if (id === 'v1') return Response.json({ ref: 'refs/heads/release/v1', object: { type: 'commit', sha: commits.base } });
+    const base = id === '41' ? commits.root : commits.base;
+    return Response.json({ ...pull(id, { ...commits, base }), draft: false });
+  }, token);
+  const commits = history(box.origin);
+  for (const ids of [['41', '42'], ['41']]) {
+    const input = await fetchPullRequests(repository, ids, { target: 'release/v1' });
+    try {
+      assert.equal(git(input.cwd, ['rev-parse', 'base']), commits.base);
+      assert.deepEqual(input.refs, ids.map(id => 'pr/' + id));
+    } finally {
+      input.dispose();
+    }
+  }
+  const branchRequests = box.requests.filter(r => r.url.includes('/git/ref/'));
+  assert.equal(branchRequests.length, 2);
+  for (const request of branchRequests) {
+    assert.equal(request.url, 'https://api.github.com/repos/' + repository + '/git/ref/heads/release/v1');
+    assert.equal(new Headers(request.headers).get('authorization'), 'Bearer ' + token);
+    assert.equal(request.redirect, 'error');
+  }
+  assert.deepEqual(readdirSync(box.root), ['origin']);
+});
+
+test('refuses to combine changes when the authoritative branch and Git still disagree', async t => {
+  let response;
+  const box = sandbox(t, id => {
+    if (id === 'v1') return Response.json(response);
+    return Response.json(pull(id, { ...commits, base: id === '41' ? commits.root : commits.base }));
+  });
+  const commits = history(box.origin);
+  for (const bad of [
+    { ref: 'refs/heads/other', object: { type: 'commit', sha: commits.base } },
+    { ref: 'refs/heads/release/v1', object: { type: 'blob', sha: commits.base } },
+    { ref: 'refs/heads/release/v1', object: { type: 'commit', sha: 'bad' } },
+    { ref: 'refs/heads/release/v1', object: { type: 'commit', sha: commits.root } },
+  ]) {
+    response = bad;
+    await assert.rejects(fetchPullRequests(repository, ['41', '42']), /base (branch )?moved/);
+    assert.deepEqual(readdirSync(box.root), ['origin']);
+  }
+});
+
+test('automatic selection revalidates draft status and base before fetching the Git history', async t => {
+  const box = sandbox(t, id => Response.json({ ...pull(id), draft: id === '41' }));
+  await assert.rejects(fetchPullRequests(repository, ['41'], { target: 'release/v1' }), /draft status/);
+  await assert.rejects(fetchPullRequests(repository, ['42'], { target: 'main' }), /target branch/);
+  assert.deepEqual(box.commands, []);
+});
+
+test('contradictory merge state on a PR detail response stops before downloading objects', async t => {
+  const box = sandbox(t, id => Response.json({
+    ...pull(id), draft: false, merged: false, merged_at: '2026-01-01T00:00:00Z',
+  }));
+  await assert.rejects(fetchPullRequests(repository, ['41'], { target: 'release/v1' }), /not open|merge state/);
+  assert.deepEqual(box.commands, []);
 });
