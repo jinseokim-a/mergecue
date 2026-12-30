@@ -111,11 +111,16 @@ test('action writes summary and file outputs even when a regression blocks the q
   }, encoding: 'utf8' });
   assert.equal(run({ MC_BASE: 'main', MC_REFS: 'pr/41', MC_PRS: '42' }).status, 2);
   assert.equal(run({ MC_BASE: 'main', MC_REFS: 'pr/41', MC_STRICT: 'maybe' }).status, 2);
-  const result = run({ MC_BASE: 'main', MC_REFS: demo.refs.join('\n') });
+  const result = run({ MC_BASE: 'main', MC_REFS: demo.refs.join('\n'), MC_PLAN: 'true' });
   assert.equal(result.status, 1, result.stderr);
   const fields = Object.fromEntries(readFileSync(output, 'utf8').trim().split('\n').map(line => line.split('=')));
   assert.equal(fields.status, 'broken');
   assert.equal(fields.skipped, '0');
+  assert.deepEqual(JSON.parse(fields.keep), ['pr/41', 'pr/42']);
+  assert.deepEqual(JSON.parse(fields.defer), ['pr/43']);
+  assert.equal(fields.optimal, 'true');
+  assert.equal(fields.truncated, 'false');
+  assert.match(readFileSync(summary, 'utf8'), /Queue alternatives/);
   assert.equal(JSON.parse(readFileSync(fields.report)).findings.length, 1);
   assert.match(readFileSync(fields.html, 'utf8'), /Import rehearsal/);
   assert.match(readFileSync(summary, 'utf8'), /Breaks together/);

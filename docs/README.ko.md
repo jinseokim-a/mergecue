@@ -4,7 +4,7 @@
 
 [브라우저 데모](https://jinseokim-a.github.io/mergecue/) · [다운로드](https://github.com/jinseokim-a/mergecue/releases/latest) · [English](../README.md)
 
-데모에서 PR을 하나씩 꺼 보세요. 세 개를 모두 켠 뒤 **Try the fix**를 누르면 같은 조합을 한 줄 수정한 결과로 다시 볼 수 있습니다.
+데모에서 **Defer #43**을 누르면 43번을 보류한 조합을 볼 수 있습니다. **Show full queue**로 전체 조합을 복원하세요. 세 개를 모두 켠 뒤 **Try the fix**를 누르면 같은 조합을 한 줄 수정한 결과로 다시 볼 수 있습니다.
 
 ![세 PR을 모두 선택했을 때 format의 출처가 두 곳으로 갈리는 화면](demo.png)
 
@@ -21,24 +21,41 @@ export { format } from './money.mjs';
 Linux 또는 macOS에서 Node.js 22.13 이상과 Git 2.43 이상이 필요합니다.
 
 ```sh
-npx --yes github:jinseokim-a/mergecue#v0.1.0 demo --html demo.html
+npx --yes github:jinseokim-a/mergecue#v0.2.0 demo --html demo.html
 ```
 
 반복 사용하려면 [릴리스](https://github.com/jinseokim-a/mergecue/releases/latest)에서 설치 파일을 내려받아 다음 명령을 실행하세요. 설치 파일 안에 분석에 필요한 패키지가 포함되어 있습니다.
 
 ```sh
-npm install --global --offline --ignore-scripts ./mergecue-0.1.0.tgz
+npm install --global --offline --ignore-scripts ./mergecue-0.2.0.tgz
 mergecue demo --fixed
-mergecue check --base main feature/dates feature/billing --html report.html
+mergecue check --base main feature/dates feature/billing --plan --html report.html
 ```
 
-GitHub의 열린 PR을 검사하려면 소유자, 저장소명과 PR 번호를 바꿔 입력하세요. 같은 기준 브랜치를 향한 PR만 병합할 순서대로 넣습니다.
+## 열린 PR 자동 선택
+
+`OWNER/REPO`를 검사할 저장소로 바꾸세요. 첫 명령은 기본 브랜치로 향하는 열린 PR 중 초안을 제외하고 오래된 순서로 최대 4개를 가져옵니다. 두 번째 명령은 대상 브랜치와 개수를 지정합니다. 세 번째 명령은 입력한 PR 번호 순서로 병합을 시뮬레이션합니다.
 
 ```sh
-mergecue github OWNER/REPO 12 34 56 --html queue.html
+mergecue github OWNER/REPO --open --plan --html queue.html
+mergecue github OWNER/REPO --open --base release/2 --limit 6 --plan
+mergecue github OWNER/REPO 12 34 56 --plan --format json > result.json
 ```
 
-이 명령은 선택한 브랜치의 Git 이력을 임시 폴더에 받습니다. 큰 저장소에서는 이미 내려받은 로컬 브랜치를 `check`로 검사하는 편이 좋습니다. 비공개 저장소에는 콘텐츠와 PR 읽기 권한이 있는 `MERGECUE_GITHUB_TOKEN`을 사용합니다.
+자동 선택은 최대 100개의 PR 기록을 읽습니다. 후보가 더 남았을 수 있으면 `selection.truncated`가 `true`입니다. 후보가 하나도 없으면 종료 코드 2를 반환합니다. PR 번호를 직접 지정하면 초안도 포함할 수 있습니다.
+
+GitHub 모드는 선택한 브랜치의 이력을 임시 폴더에 받습니다. 큰 저장소에서는 이미 내려받은 로컬 브랜치를 `check`로 검사하는 편이 좋습니다. 비공개 저장소에는 콘텐츠와 PR 읽기 권한이 있는 `MERGECUE_GITHUB_TOKEN`을 사용합니다.
+
+## 보류할 PR 찾기
+
+`--plan`은 검사한 조합 중 새 import 오류와 Git 충돌이 없고 지원하는 소스 파일이 하나 이상 있는 조합을 찾습니다. 가장 많은 변경을 유지하는 대안을 최대 세 가지 보여줍니다. 보고서에서 대안을 눌러도 실제 브랜치와 PR은 바뀌지 않습니다.
+
+- `keep`은 유지할 후보, `defer`는 보류할 후보입니다.
+- `optimal: false`이면 더 많은 후보를 유지할 수 있는 조합이 남아 있을 수 있습니다.
+- `--strict`를 함께 쓰면 일부 검사를 건너뛴 조합은 제안하지 않습니다.
+- 대안이 통과해도 전체 조합에 오류나 충돌이 있으면 종료 코드는 1입니다.
+
+커밋한 `tsconfig.json`과 `jsconfig.json`의 경로 별칭도 검사합니다. 경로를 특정하기 어렵거나 TypeScript 컴파일 과정에서 사라질 수 있는 import는 검사 제한 항목으로 남깁니다.
 
 ## 결과 읽기
 

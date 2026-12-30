@@ -1,21 +1,28 @@
 name: MergeCue
-description: Rehearse a set of PRs or Git refs and isolate new static import failures.
+description: Rehearse GitHub PRs or local revisions and propose tested alternatives for broken queues.
 author: jinseokim-a
 branding:
   icon: git-merge
   color: green
 inputs:
   pull-requests:
-    description: Space-separated open pull request numbers, in merge order. Omit for local refs.
+    description: Space-separated PR numbers in order, or "open" to discover the oldest non-draft PRs.
     required: false
   token:
     description: Optional GitHub.com token with contents and pull requests read access.
     required: false
   base:
-    description: Base revision in the checked-out repository. Required with refs.
+    description: Required base revision with refs. Optional target branch with "open".
+    required: false
+  limit:
+    description: Maximum number of non-draft PRs selected with "open" (1–20, default 4).
     required: false
   refs:
     description: Space-separated local Git refs in merge order. Omit for pull-requests.
+    required: false
+  plan:
+    description: Report up to three checked alternatives without changing the gate on the full queue.
+    default: 'false'
     required: false
   strict:
     description: Fail if the combined scan skipped requests or found no supported files.
@@ -28,6 +35,18 @@ outputs:
   skipped:
     description: Count of skipped entries for the combined check.
     value: ${{ steps.rehearse.outputs.skipped }}
+  keep:
+    description: JSON array of refs retained in the first checked alternative, empty if unavailable.
+    value: ${{ steps.rehearse.outputs.keep }}
+  defer:
+    description: JSON array of refs held out of the first checked alternative, empty if unavailable.
+    value: ${{ steps.rehearse.outputs.defer }}
+  optimal:
+    description: Whether a larger qualifying subset was ruled out, empty without planning.
+    value: ${{ steps.rehearse.outputs.optimal }}
+  truncated:
+    description: Whether additional open PRs may have been excluded by the selection limit.
+    value: ${{ steps.rehearse.outputs.truncated }}
   report:
     description: Absolute path to the JSON report in the runner temporary directory.
     value: ${{ steps.rehearse.outputs.report }}
@@ -48,7 +67,9 @@ runs:
       env:
         MC_PRS: ${{ inputs.pull-requests }}
         MC_BASE: ${{ inputs.base }}
+        MC_LIMIT: ${{ inputs.limit }}
         MC_REFS: ${{ inputs.refs }}
+        MC_PLAN: ${{ inputs.plan }}
         MC_STRICT: ${{ inputs.strict }}
         MERGECUE_GITHUB_TOKEN: ${{ inputs.token }}
       run: node "$GITHUB_ACTION_PATH/scripts/action.mjs"

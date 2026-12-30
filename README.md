@@ -6,13 +6,13 @@
 [![License](https://img.shields.io/badge/license-MIT-176045)](LICENSE)
 [Interactive demo](https://jinseokim-a.github.io/mergecue/) · [Download](https://github.com/jinseokim-a/mergecue/releases/latest) · [한국어](docs/README.ko.md)
 
-MergeCue takes a list of GitHub PRs or local Git refs, simulates merging them in order and traces new JavaScript and TypeScript import errors to a specific combination. It works from Git objects without checking out candidate branches, installing their dependencies or executing their code.
+MergeCue simulates GitHub PRs or local Git revisions in order, traces new JavaScript and TypeScript import errors to specific changes, and can show which PRs to defer. It works from Git objects without checking out candidate branches, installing their dependencies or executing their code.
 
-[![Interactive report showing seven clear combinations and one broken combination. Two providers export format through index.mjs and the invoice import becomes ambiguous.](docs/demo.png)](https://jinseokim-a.github.io/mergecue/)
+[![Interactive report with three alternatives for keeping two PRs. Two providers export format through index.mjs and the invoice import becomes ambiguous.](docs/demo.png)](https://jinseokim-a.github.io/mergecue/)
 
 ## See the failure
 
-Open the [browser demo](https://jinseokim-a.github.io/mergecue/). Switch off any PR, then select all three and click **Try the fix**. Every selection replays a result computed from a real Git history.
+Open the [browser demo](https://jinseokim-a.github.io/mergecue/). Choose **Defer #43**, then **Show full queue** and **Try the fix**. Every selection replays a result computed from a real Git history.
 
 | Sample PR | File | Change |
 | --- | --- | --- |
@@ -33,40 +33,50 @@ The [integration tests](test/integration.test.mjs) compare all eight combination
 Requires **Node.js 22.13+** and **Git 2.43+** on Linux or macOS. The public demo and local checks need no account or API key.
 
 ```sh
-npx --yes github:jinseokim-a/mergecue#v0.1.0 demo --html demo.html
+npx --yes github:jinseokim-a/mergecue#v0.2.0 demo --html demo.html
 ```
 
 For repeated use, install the [release tarball](https://github.com/jinseokim-a/mergecue/releases/latest). It bundles the parser and its dependencies. The following command works offline after downloading the file.
 
 ```sh
-npm install --global --offline --ignore-scripts ./mergecue-0.1.0.tgz
+npm install --global --offline --ignore-scripts ./mergecue-0.2.0.tgz
 mergecue demo
 mergecue demo --fixed
 ```
 
-### Check an open PR queue
+### Rehearse open GitHub PRs
 
-Replace the repository and PR numbers with your own. All PRs must be open against the same base branch. Their order matters.
+Replace `OWNER/REPO` with a GitHub.com repository. The first command selects up to four of the oldest open, non-draft PRs on its default branch. You can also specify a target branch, a count from 1 to 20, or an exact list in merge order.
 
 ```sh
-mergecue github OWNER/REPO 12 34 56 --html queue.html
+mergecue github OWNER/REPO --open --plan --html queue.html
+mergecue github OWNER/REPO --open --base release/2 --limit 6 --plan
+mergecue github OWNER/REPO 12 34 56 --plan --format json > result.json
 ```
 
-This mode reads PR metadata from GitHub.com, fetches the selected refs into a temporary bare repository and verifies that the fetched commits match the API response. It fetches full history, which can be large. For private repositories or rate limits, provide `MERGECUE_GITHUB_TOKEN` with read access to contents and pull requests. GitHub credentials are otherwise unused.
+Automatic selection inspects at most 100 PR records. The report says when more PRs may exist. A queue with no eligible PRs returns exit 2. Explicit numbers can include drafts. All selected PRs must target the same branch.
+
+MergeCue reads GitHub metadata, then fetches the selected refs with their histories into a temporary bare repository. This can be a large download. It checks the fetched commit IDs, using the live branch ref if a PR records an older base. For private repositories or rate limits, provide `MERGECUE_GITHUB_TOKEN` with contents and pull requests read permissions.
 
 ### Check local branches
 
 ```sh
-mergecue check --base main feature/dates feature/billing --html queue.html
-mergecue check --base origin/main topic-a topic-b --format json > result.json
+mergecue check --base main feature/dates feature/billing --plan --html local.html
+mergecue check --base origin/main topic-a topic-b --strict --format json > local.json
 mergecue check --repo ../project --base main topic-a --format markdown
 ```
 
-Only committed revisions participate. Dirty files and staged changes stay out of the rehearsal. Open the HTML file in a browser to inspect saved combinations offline. Use `--force` to replace an existing report.
+Only committed revisions participate. Dirty files and staged changes stay out of the rehearsal. Open the HTML file to replay saved combinations offline. Use `--force` to replace an existing report.
+
+### Choose what to defer
+
+Add `--plan` to request up to three of the largest combinations that passed the checks. In the demo, one option keeps #41 and #42 and defers #43. Select it to replay the actual two-PR result. Nothing is merged, edited or posted.
+
+The planner only offers nonempty, checked subsets with supported source files. A partially checked subset can qualify by default. Use `--strict` to exclude every subset with skips. An incomplete search can miss larger alternatives. The **full queue still determines the exit code**, even when a smaller combination passes.
 
 ### Run as a GitHub Action
 
-Save this example as `.github/workflows/rehearse.yml` in the repository you want to check. Start it from **Actions → Rehearse PRs → Run workflow** with space-separated PR numbers.
+Save this example as `.github/workflows/rehearse.yml` in the repository you want to check. Start it from **Actions → Rehearse PRs → Run workflow** with `open` or space-separated PR numbers.
 
 ```yaml
 name: Rehearse PRs
@@ -74,7 +84,8 @@ on:
   workflow_dispatch:
     inputs:
       prs:
-        description: Open PR numbers in merge order
+        description: Enter open or a list of PR numbers in merge order
+        default: open
         required: true
         type: string
 permissions:
@@ -88,14 +99,25 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - uses: jinseokim-a/mergecue@v0.1.0
+      - uses: jinseokim-a/mergecue@v0.2.0
         id: cue
         with:
           pull-requests: ${{ inputs.prs }}
           token: ${{ github.token }}
+          plan: 'true'
 ```
 
-The action writes a job summary and exposes `status`, `skipped`, `report` (JSON path) and `html` (HTML path). It posts no comments. For a local checkout with full history, supply `base` and space-separated `refs` instead of `pull-requests`. See [CI](.github/workflows/ci.yml) for a working example. For production, pin actions to a reviewed commit SHA.
+The action writes a job summary. It posts no comments. Use `base` and `limit` with `pull-requests: open`, or `base` and space-separated `refs` for an existing checkout with full history. For production, pin actions to a reviewed commit SHA. See [CI](.github/workflows/ci.yml) for the tested local workflow.
+
+| Output | Meaning |
+| --- | --- |
+| `status`, `skipped` | Full-queue result and number of coverage gaps |
+| `keep`, `defer` | JSON arrays for the first plan, or empty arrays if none is available |
+| `optimal` | Whether a larger qualifying group was ruled out, empty without planning |
+| `truncated` | Whether automatic discovery may have omitted more PRs |
+| `report`, `html` | Paths on the runner to the JSON and offline HTML reports |
+
+Read step outputs in a later step with `if: always()` if a queue failure should still produce a report. A setup failure can occur before any outputs are written.
 
 ## What the result means
 
@@ -113,8 +135,8 @@ With 1–4 candidates MergeCue checks every subset in the supplied order. With 5
 
 ## Scope
 
-MergeCue follows static relative imports and re-exports in `.js`, `.mjs`, `.jsx`, `.ts`, `.mts` and `.tsx`. It understands aliases, default and namespace bindings, star exports, cycles, explicit type-only imports and common TS extension substitutions. It uses a conservative resolver. It does not read your bundler configuration or run a TypeScript type check.
+MergeCue follows static imports and re-exports in `.js`, `.mjs`, `.jsx`, `.ts`, `.mts` and `.tsx`. It resolves relative modules and a subset of committed `tsconfig.json` and `jsconfig.json` path aliases. Exact keys, single-wildcard patterns, ordered fallbacks, local config inheritance and common emitted extensions are supported.
 
-External packages, dynamic imports, CommonJS, path aliases, ambiguous paths and unsupported syntax can limit coverage. Keep your build, tests and merge-queue checks. Reports can contain private filenames, ref names and module specifiers. Review them before sharing.
+Unresolved aliases, external packages, dynamic requests, CommonJS, compiler-dependent type imports and unsupported syntax can limit coverage. Use explicit `import type` where appropriate. MergeCue does not execute a bundler or type-check your project. Keep your builds and tests. Reports may include private filenames, ref names, symbols and specifiers. Review them before sharing.
 
 [How it works and limits](docs/design.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT license](LICENSE)

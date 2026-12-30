@@ -13,9 +13,11 @@ npm ci --ignore-scripts
 npm run check
 npm test
 npm run demo
+npm run build:demo
+npm run test:browser
 ```
 
-The test suite creates disposable Git repositories. GitHub adapter tests use local fixtures and synthetic credentials. Unit tests require no external service.
+The browser check uses a locally installed Google Chrome through the development-only Playwright Core package. It runs the built HTML offline in light and dark mode at desktop and phone widths. The CLI does not require a browser. The test suite creates disposable Git repositories. GitHub adapter tests use local fixtures and synthetic credentials. Unit tests require no external service.
 
 - For resolver changes, add a case to `test/graph.test.mjs` and an example that looks similar but must stay clear or uncertain.
 - For isolation changes, exercise multiple occurrences, conflicts, and exhausted budgets in `test/rehearse.test.mjs`.
@@ -24,6 +26,10 @@ The test suite creates disposable Git repositories. GitHub adapter tests use loc
 - For a new check, explain when it should abstain. Keep finding identity stable across unrelated line shifts.
 
 Send a focused pull request explaining the behavior and the checks you ran. Do not include real credentials, private repository reports or machine-specific paths.
+
+## Reproduce a release archive
+
+Run `npm ci --ignore-scripts`, `npm run check`, `npm test` and `node scripts/site.mjs --check`. Then run `npm run pack:release`. The generated archive bundles runtime dependencies only. Verify it from a separate empty directory using `npm install --offline --ignore-scripts /path/to/mergecue-0.2.0.tgz`.
 
 ## Good first contributions
 

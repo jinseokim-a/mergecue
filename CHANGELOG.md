@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0 · 2026-12-30
+
+- Discover up to 20 open non-draft pull requests with `github OWNER/REPO --open`. Recheck target branches and handle historical PR base SHAs using a verified live branch tip.
+- Request measured alternatives with `--plan`, preview each in the standalone report, and consume the first candidate set from GitHub Action outputs. The full-queue check still controls the exit status.
+- Resolve committed JS and TypeScript path aliases, JSONC and relative config inheritance. Mark compiler-dependent type uses as coverage gaps. Preserve runtime checks for value uses and verbatim module syntax.
+- Avoid repacking synthetic merge objects. Reuse bounded Git blob reads across snapshots.
+- Exercise the interactive report in Chrome during CI. Browser tooling is a development dependency only.
+
 ## 0.1.0 · 2026-12-30
 
 The first release rehearses up to 20 GitHub pull requests or local Git revisions in a fixed order.

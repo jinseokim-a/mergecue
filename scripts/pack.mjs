@@ -14,6 +14,7 @@ try {
   const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8'));
   pkg.bundleDependencies = Object.keys(pkg.dependencies);
   delete pkg.scripts;
+  delete pkg.devDependencies;
   writeFileSync(join(directory, 'package.json'), JSON.stringify(pkg, null, 2) + '\n');
   const copy = path => cpSync(join(root, path), join(directory, path), { recursive: true });
   for (const path of pkg.files) copy(path);

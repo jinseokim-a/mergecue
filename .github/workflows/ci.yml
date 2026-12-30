@@ -35,6 +35,9 @@ jobs:
       - run: npm run check
       - run: node scripts/site.mjs --check
       - run: npm test
+      - name: Test the offline report in desktop and mobile Chrome
+        if: matrix.node == 24 && matrix.os == 'ubuntu-latest'
+        run: npm run test:browser
       - name: Install from Git with no pre-existing node_modules
         if: matrix.node == 24 && matrix.os == 'ubuntu-latest'
         shell: bash
@@ -59,6 +62,8 @@ jobs:
           npm install --cache "$RUNNER_TEMP/empty-cache" --offline --ignore-scripts --no-audit --no-fund "../$archive"
           node_modules/.bin/mergecue demo --html demo.html --format json > demo.json
           node -e "const r = require('./demo.json'); if (!r.exhaustive || r.checks.length !== 8 || !r.findings[0].interaction) process.exit(1)"
+          test ! -e node_modules/playwright-core
+          test ! -e node_modules/mergecue/node_modules/playwright-core
           node_modules/.bin/mergecue demo --fixed
           test -s demo.html
   action:
@@ -88,10 +93,14 @@ jobs:
         with:
           base: refs/mergecue/base
           refs: refs/mergecue/pr/41 refs/mergecue/pr/42 refs/mergecue/pr/43
+          plan: 'true'
       - name: Assert results and downloadable reports
         env:
           PAIR: ${{ steps.pair.outputs.status }}
           TRIO: ${{ steps.trio.outputs.status }}
+          DEFER: ${{ steps.trio.outputs.defer }}
+          KEEP: ${{ steps.trio.outputs.keep }}
+          OPTIMAL: ${{ steps.trio.outputs.optimal }}
           OUTCOME: ${{ steps.trio.outcome }}
           RESULT: ${{ steps.trio.outputs.report }}
           HTML: ${{ steps.trio.outputs.html }}
@@ -99,5 +108,7 @@ jobs:
           test "$PAIR" = clear
           test "$TRIO" = broken
           test "$OUTCOME" = failure
+          test "$OPTIMAL" = true
+          node -e "const assert = require('node:assert/strict'); assert.deepEqual(JSON.parse(process.env.DEFER), ['refs/mergecue/pr/43']); assert.equal(JSON.parse(process.env.KEEP).length, 2)"
           test -s "$HTML"
           node -e "const r = require(process.env.RESULT); if (!r.findings[0]?.interaction) process.exit(1)"

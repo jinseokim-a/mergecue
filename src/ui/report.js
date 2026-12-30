@@ -2,13 +2,32 @@
 
 // The browser replays real checks from the CLI. A missing subset is untested.
 const byId = id => document.getElementById(id);
-const { report, alternate, fixed, demo, repository } = JSON.parse(byId('payload').textContent);
+const { report, alternate, fixed, demo, repository, version } = JSON.parse(byId('payload').textContent);
 const names = refs => refs.map(ref => ref.replace(/^pr\/(\d+)$/, '#$1')).join(' + ') || 'Base';
 const groupKey = refs => JSON.stringify(refs);
+// Keep the exact labels in the queue, accessible names and selected result.
+// Condense unusually long labels in the grid to prevent a single oversized row.
+function compactNames(refs) {
+  return refs.map(ref => {
+    const chars = Array.from(names([ref]));
+    if (chars.length <= 18) return chars.join('');
+    const position = current.candidates.findIndex(c => c.ref === ref) + 1;
+    return position + '. ' + chars.slice(0, 7).join('') + '…' + chars.slice(-5).join('');
+  }).join(' + ') || 'Base';
+}
+
+function combinationLabel(refs) {
+  if (demo && refs.length === 3) return 'All three';
+  if (current.candidates.length <= 4 || refs.length <= 3) return compactNames(refs);
+  const omitted = current.full.refs.filter(ref => !refs.includes(ref));
+  if (!omitted.length) return 'Full queue';
+  return omitted.length < refs.length ? 'Except ' + compactNames(omitted) : compactNames(refs);
+}
 let showingFix = fixed;
 let current = report;
 const toggles = new Map();
 const combinations = new Map();
+const alternatives = new Map();
 const notes = {
   'ambiguous-export': 'Ambiguous export', 'missing-module': 'Missing module', 'missing-export': 'Missing export',
 };
@@ -56,7 +75,20 @@ function setupQueue() {
     const all = [...toggles.keys()];
     setSelection(all.every(ref => toggles.get(ref).checked) ? [] : all);
   });
+  if (current.selection?.mode === 'open') {
+    const note = byId('selection-note');
+    note.hidden = false;
+    note.textContent = 'Oldest open, non-draft PRs first.' +
+      (current.selection.truncated ? ' More PRs may exist beyond this selection.' : '');
+  }
+  byId('restore-queue').addEventListener('click', event => {
+    if (event.currentTarget.getAttribute('aria-disabled') === 'true') return;
+    setSelection([...toggles.keys()]);
+    byId('plan-live').textContent = 'Showing the full queue.';
+  });
   if (!demo) return;
+  byId('command').textContent = 'npx --yes github:jinseokim-a/mergecue#v' + version +
+    ' github OWNER/REPO --open --plan --html report.html';
   byId('diagram').hidden = byId('repair').hidden = byId('start').hidden = false;
   byId('patch').textContent = '+ ' + demo.fixLine;
   byId('toggle-fix').addEventListener('click', () => {
@@ -67,7 +99,54 @@ function setupQueue() {
   });
 }
 
+// Plans refer exclusively to combinations saved by the CLI. A preview only
+// changes this document's selection and never alters the original queue.
+function populatePlan() {
+  const plan = current.plan;
+  const container = byId('alternatives');
+  byId('plan').hidden = !plan;
+  alternatives.clear();
+  container.replaceChildren();
+  if (!plan) return;
+  const first = plan.options[0];
+  const count = current.candidates.length;
+  const complete = first && first.defer.length === 0;
+  const coverage = first?.skippedCount ? ' Coverage is partial.' : '';
+  const proof = plan.optimal ? '' : ' Larger combinations may still work.';
+  byId('plan-title').textContent = !first ? 'No qualifying alternative' :
+    complete ? 'Full queue retained' : 'Keep ' + first.keep.length + ' of ' + count + ' changes';
+  byId('plan-note').textContent = !first
+    ? (plan.strict ? 'No tested group passed with full coverage.' : 'No nonempty group passed the available import checks.') + proof
+    : complete ? 'The full queue has no new errors in checked imports.' + coverage
+    : 'Preview a tested combination. Your branches stay unchanged.' + proof;
+  for (const option of plan.options) {
+    if (!option.defer.length) continue;
+    const key = groupKey(option.keep);
+    const button = make('button', undefined, 'alternative');
+    button.type = 'button';
+    const defer = names(option.defer);
+    const keep = names(option.keep);
+    const label = compactNames(option.defer);
+    const retained = option.keep.length > 3 ? option.keep.length + ' changes' : compactNames(option.keep);
+    const skips = option.skippedCount ? ' · ' + option.skippedCount + ' skipped' : '';
+    const copy = make('span', undefined, 'option-text');
+    copy.append(make('strong', 'Defer ' + label), make('span', 'Keep ' + retained + skips));
+    const marker = make('span', undefined, 'choice-marker');
+    marker.setAttribute('aria-hidden', 'true');
+    button.setAttribute('aria-label', 'Preview: defer ' + defer + ', keep ' + keep + skips);
+    button.title = 'Defer ' + defer + ' · Keep ' + keep + skips;
+    button.append(copy, marker);
+    button.addEventListener('click', () => {
+      setSelection(option.keep);
+      byId('plan-live').textContent = 'Showing ' + keep + '. Deferred ' + defer + '.' + skips;
+    });
+    alternatives.set(key, button);
+    container.append(button);
+  }
+}
+
 function populateChecks() {
+  populatePlan();
   populateCoverage();
   const container = byId('subsets');
   combinations.clear();
@@ -81,7 +160,11 @@ function populateChecks() {
     const button = make('button', undefined, 'combo');
     button.type = 'button';
     button.dataset.state = state;
-    const label = demo && check.refs.length === 3 ? 'All three' : names(check.refs);
+    const label = combinationLabel(check.refs);
+    if (label !== names(check.refs)) {
+      button.title = names(check.refs);
+      button.setAttribute('aria-label', label + '. ' + button.title + ', ' + labels[state]);
+    }
     button.append(make('span', label), make('span', labels[state], 'state'));
     button.addEventListener('click', () => setSelection(check.refs));
     container.append(button);
@@ -193,12 +276,16 @@ function showReport(check, refs, state) {
 }
 
 function update() {
+  byId('plan-live').textContent = '';
   const refs = [...toggles].filter(([, input]) => input.checked).map(([ref]) => ref);
   const key = groupKey(refs);
   const check = combinations.get(key)?.check;
   const state = stateOf(check);
   byId('select-all').textContent = refs.length === toggles.size ? 'Clear all' : 'Select all';
   for (const [id, { button }] of combinations) button.setAttribute('aria-pressed', String(id === key));
+  for (const [id, button] of alternatives) button.setAttribute('aria-pressed', String(id === key));
+  // Keep the reset control in place when users step through alternatives.
+  byId('restore-queue').setAttribute('aria-disabled', String(refs.length === toggles.size));
   byId('stage').dataset.state = state;
   byId('verdict').textContent = {
     clear: '✓ No new errors', broken: '× Import error', conflict: '× Git conflict',
@@ -215,7 +302,7 @@ function populateCoverage() {
   byId('coverage-title').textContent = `Full queue coverage · ${baseIssues.length} base issues · ${skipped.length} skipped`;
   coverage.replaceChildren(make('p', current.full.status === 'conflict'
     ? 'Git could not merge this queue. No combined import check was possible.'
-    : 'MergeCue checks relative static JS and TS imports. It never runs application code. Runtime behavior, dependencies and type correctness need separate tests.'));
+    : 'MergeCue checks static relative imports and supported JS and TS path aliases. It never runs application code. Runtime behavior, dependencies and type correctness need separate tests.'));
   for (const { file, line, kind } of baseIssues.slice(0, 50)) coverage.append(make('p', `${file}:${line} · ${notes[kind]} in base`));
   for (const { file, line, reason, specifier } of skipped.slice(0, 50)) {
     coverage.append(make('p', `${file}:${line} · ${reason.replaceAll('-', ' ')} ${specifier}`));

@@ -8,10 +8,14 @@ const help = `MergeCue · Find pull requests that break imports together
 
   mergecue demo [--fixed]                    Rehearse three sample PRs offline
   mergecue check --base REF REF...           Use committed refs from a local Git repository
-  mergecue github OWNER/REPO NUMBER...       Fetch open GitHub PRs into a temporary repo
+  mergecue github OWNER/REPO NUMBER...       Rehearse selected GitHub PRs in order
+  mergecue github OWNER/REPO --open           Find the oldest open, non-draft PRs
 
 Options
+  --base REF               Required for check, optional target branch for --open
   --repo DIR               Local repository for check (default: current directory)
+  --limit N                Select 1–20 PRs with --open (default: 4)
+  --plan                   Show tested alternatives that defer the fewest changes found
   --format FORMAT          text, markdown or json (default: text)
   --html FILE              Write a standalone interactive HTML report
   --force                  Replace an existing HTML report
@@ -25,7 +29,7 @@ Exit 0 for a clear check or the expected demo, 1 for new findings or a Git
 conflict, 2 for input, operational or strict coverage errors.
 `;
 
-function parse(argv) {
+export function parse(argv) {
   const { values, positionals: [command, ...args] } = parseArgs({
     args: argv, allowPositionals: true, strict: true,
     options: {
@@ -33,6 +37,7 @@ function parse(argv) {
       format: { type: 'string', default: 'text' }, html: { type: 'string' },
       fixed: { type: 'boolean' }, force: { type: 'boolean' }, strict: { type: 'boolean' },
       base: { type: 'string' }, repo: { type: 'string' },
+      open: { type: 'boolean' }, limit: { type: 'string' }, plan: { type: 'boolean' },
     },
   });
   if (values.help || !argv.length) return { help: true };
@@ -41,11 +46,24 @@ function parse(argv) {
   if (!['text', 'json', 'markdown'].includes(values.format)) throw new Error('Expected --format text, markdown or json.');
   if (command === 'demo' && args.length) throw new Error('demo does not accept positional arguments.');
   if (command !== 'demo' && values.fixed) throw new Error('--fixed only applies to demo.');
-  if (command !== 'check' && (values.base !== undefined || values.repo !== undefined)) {
-    throw new Error('--base and --repo only apply to check.');
+  if (command !== 'check' && values.repo !== undefined) throw new Error('--repo only applies to check.');
+  if (command !== 'check' && !values.open && values.base !== undefined) {
+    throw new Error('--base requires check or github --open.');
   }
   if (command === 'check' && (!values.base || !args.length)) throw new Error('Use check --base REF REF...');
-  if (command === 'github' && args.length < 2) throw new Error('Use github OWNER/REPO NUMBER...');
+  if (values.open) {
+    if (command !== 'github' || args.length !== 1) {
+      throw new Error('Use github OWNER/REPO --open without explicit PR numbers.');
+    }
+    if (values.limit !== undefined && !/^(?:[1-9]|1[0-9]|20)$/.test(values.limit)) {
+      throw new Error('--limit must be an integer from 1 to 20.');
+    }
+    if (values.base === '') throw new Error('Choose a nonempty branch for --base.');
+    values.limit = Number(values.limit ?? 4);
+  } else {
+    if (values.limit !== undefined) throw new Error('--limit requires github --open.');
+    if (command === 'github' && args.length < 2) throw new Error('Use github OWNER/REPO NUMBER... or --open.');
+  }
   if (values.force && !values.html) throw new Error('--force requires --html FILE.');
   if (values.html !== undefined && !/\.html?$/i.test(values.html)) throw new Error('Choose an .html file for --html.');
   return { command, args, ...values };
@@ -77,8 +95,25 @@ async function getInput(options) {
   const { command, args, repo, base, fixed } = options;
   if (command === 'check') return { cwd: repo ?? process.cwd(), base, refs: args };
   if (command === 'demo') return createDemo({ fixed });
-  const { fetchPullRequests } = await import('./github.mjs');
-  return fetchPullRequests(args[0], args.slice(1).map(n => n.replace(/^#/, '')));
+  return githubInput(options, await import('./github.mjs'));
+}
+
+// Keep discovery and download separate. The GitHub adapter rechecks each head
+// and base commit, while this extra check catches an entire queue retargeted
+// to a different branch between listing and download.
+export async function githubInput({ args: [repository, ...numbers], base, open, limit = 4 }, adapter) {
+  if (!open) return adapter.fetchPullRequests(repository, numbers.map(n => n.replace(/^#/, '')));
+  const selection = await adapter.discoverPullRequests(repository, { base, limit });
+  if (!selection.numbers.length) {
+    const hint = selection.truncated ? ' Try specific PR numbers to check later pages.' : '';
+    throw new Error('No open non-draft PRs found for ' + selection.base + '.' + hint);
+  }
+  const input = await adapter.fetchPullRequests(repository, selection.numbers, { target: selection.base });
+  if (input.baseBranch !== selection.base) {
+    input.dispose();
+    throw new Error('The target branch changed after PR selection. Retry the analysis.');
+  }
+  return { ...input, selection: { mode: 'open', limit, truncated: selection.truncated } };
 }
 
 export async function run(options) {
@@ -89,7 +124,12 @@ export async function run(options) {
   try {
     const repo = openRepository(input.cwd);
     try {
-      const result = rehearse({ repo, analyze: createAnalyzer(), base: input.base, refs: input.refs });
+      const result = rehearse({
+        repo, analyze: createAnalyzer(), base: input.base, refs: input.refs,
+        plan: options.command === 'demo' || Boolean(options.plan), strict: Boolean(options.strict),
+      });
+      if (result.plan && options.strict) result.plan.strict = true;
+      if (input.selection) result.selection = input.selection;
       if (input.baseBranch) {
         result.base.ref = input.baseBranch;
         result.repository = options.args[0];

@@ -43,6 +43,7 @@
         </div>
         <div id="queue"></div>
         <p id="tip" class="muted"></p>
+        <p id="selection-note" class="muted" hidden></p>
       </section>
       <section id="stage" class="stage" aria-labelledby="stage-title">
         <div class="section-head">
@@ -97,6 +98,15 @@
         </div>
       </section>
     </div>
+    <section id="plan" class="plan panel" aria-labelledby="plan-title" hidden>
+      <div class="section-head">
+        <h2 id="plan-title">Queue options</h2>
+        <button id="restore-queue" class="text-button" type="button">Show full queue</button>
+      </div>
+      <p class="muted" id="plan-note"></p>
+      <div id="alternatives" role="group" aria-label="Preview a tested queue"></div>
+      <p id="plan-live" class="sr-only" role="status"></p>
+    </section>
     <section class="matrix panel" aria-labelledby="matrix-title">
       <div class="section-head">
         <h2 id="matrix-title">Checked combinations</h2>
@@ -111,8 +121,8 @@
     </details>
     <section class="get-started" id="start" hidden>
       <h2>Try it on your pull requests</h2>
-      <p>Replace the repository and PR numbers below. Requires Node.js 22.13+ and Git 2.43+.</p>
-      <div class="command"><code id="command">npx --yes github:jinseokim-a/mergecue#v0.1.0 github OWNER/REPO 12 34 --html report.html</code><button type="button" id="copy" aria-live="polite">Copy</button></div>
+      <p>Replace OWNER/REPO to check up to four open, non-draft PRs. Requires Node.js 22.13+ and Git 2.43+.</p>
+      <div class="command"><code id="command"></code><button type="button" id="copy" aria-live="polite">Copy</button></div>
       <p class="muted">The GitHub command downloads Git history. After installation you can also check local branches offline.</p>
       <code class="offline">mergecue check --base main branch-a branch-b</code>
     </section>

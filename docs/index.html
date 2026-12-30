@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'sha256-cASd4NOqcIwu+lJAvbOLMi4MPsr4Xrav7nO9nHOzgZI='; style-src 'sha256-tBbAF69ZmljLGkPWdogBPw1v9EWsFKee7lqxDQ44mek='; img-src data:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'sha256-cfYVBJ7psbQFoYqyZXjHsICSgKYkIJeZvWbGnCjnApM='; style-src 'sha256-9MVh61nqaDLLaSoGg7YQwrH0QMH0VG3bkp4mtNq0Zvk='; img-src data:">
   <meta name="referrer" content="no-referrer">
   <meta name="description" content="Rehearse combinations of pull requests and isolate broken imports before merging.">
   <title>MergeCue · Import rehearsal</title>
@@ -62,11 +62,11 @@ h2 { font-size: var(--title); font-weight: 650; letter-spacing: -.025em; line-he
 .text-button { font-weight: 600; color: var(--green); border-radius: 3px; min-height: 32px; }
 .text-button:hover { text-decoration: underline; }
 .candidates { padding: 18px 22px 20px; display: flex; flex-direction: column; min-width: 0; }
-#queue { margin: 12px -5px 15px; max-height: 335px; overflow: auto; padding: 3px 5px; display: grid; gap: 9px; flex: 1; }
+#queue { margin: 12px -5px 15px; max-height: 335px; overflow: auto; padding: 3px 5px; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(max-content, auto); gap: 9px; flex: 1; }
 .choice { border: 1px solid var(--rule); border-radius: 10px; padding: 11px 13px; display: flex; align-items: center; gap: 12px; min-height: 64px; }
 .choice:has(:checked) { background: #f1f7ed; border-color: #bdd6b7; }
 .choice:hover { border-color: #638c72; }
-.choice-text { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.choice-text { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; flex: 1; overflow-wrap: anywhere; }
 .ref { font-weight: 650; color: var(--green); }
 .change { font-size: 15px; line-height: 1.4; font-weight: 550; margin-top: 3px; letter-spacing: -.02em; }
 .sha { color: var(--muted); }
@@ -114,8 +114,8 @@ h2 { font-size: var(--title); font-weight: 650; letter-spacing: -.025em; line-he
 #details .select-proof { color: var(--lime); text-decoration: underline; text-underline-offset: 4px; padding: 8px 0; text-align: left; }
 .matrix { padding: 17px 22px 16px; margin-top: 18px; }
 #tally { color: #3e534b; text-align: right; }
-#subsets { display: grid; grid-template-columns: repeat(auto-fit, minmax(116px, 1fr)); gap: 8px; margin: 14px 0 12px; max-height: 340px; overflow: auto; padding: 4px; margin-left: -4px; margin-right: -4px; }
-.combo { font-weight: 550; font-size: var(--label); border: 1px solid var(--control); border-radius: 8px; padding: 10px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; line-height: 1.45; overflow-wrap: anywhere; min-width: 0; }
+#subsets { display: grid; grid-auto-rows: max-content; grid-template-columns: repeat(auto-fit, minmax(116px, 1fr)); gap: 8px; margin: 14px 0 12px; max-height: 340px; overflow: auto; padding: 4px; margin-left: -4px; margin-right: -4px; }
+.combo { font-weight: 550; font-size: var(--label); border: 1px solid var(--control); border-radius: 8px; padding: 10px 4px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; text-align: center; gap: 5px; line-height: 1.45; overflow-wrap: anywhere; min-width: 0; }
 .combo .state { color: var(--green); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; font-weight: 570; }
 .combo[data-state=broken], .combo[data-state=conflict] { background: #fff4f1; border-color: #b45649; }
 .combo[data-state=broken] .state, .combo[data-state=conflict] .state { color: var(--red); }
@@ -143,6 +143,8 @@ h2 { font-size: var(--title); font-weight: 650; letter-spacing: -.025em; line-he
 }
 .combo:hover { border-color: #3e5a49; }
 .combo span { max-width: 100%; }
+#subsets:not(:has(.combo:nth-child(9))),
+#queue:not(:has(.choice:nth-child(5))) { max-height: none; }
 .coverage { margin-top: 14px; padding: 12px 22px; font-size: 14px; color: #465c50; }
 summary { font-weight: 550; padding: 4px 0; }
 #coverage { padding: 10px 0 2px; font-size: 14px; max-height: 340px; overflow: auto; overflow-wrap: anywhere; }
@@ -219,6 +221,8 @@ button:active, a:active, .choice:active { filter: brightness(.92); }
   .choice { padding: 11px; min-height: 49px; }
   .choice-text { display: flex; gap: 10px; align-items: center; }
   .choice-text .ref { flex: none; max-width: 50%; }
+  .choice-text:has(.sha) { display: grid; align-content: start; gap: 2px; }
+  .choice-text:has(.sha) .ref { max-width: 100%; }
   .change { margin: 0; font-size: var(--copy); text-wrap: pretty; }
   .muted, .repo-link, .source, summary, footer.wrap { font-size: var(--label); }
   .get-started p, #coverage, .block, #toggle-fix, #copy { font-size: var(--copy); }
@@ -255,7 +259,7 @@ button:active, a:active, .choice:active { filter: brightness(.92); }
   .code-line { gap: 8px; padding: 10px; }
   .matrix .section-head { align-items: start; flex-direction: column; gap: 4px; }
   #subsets { margin-top: 7px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .combo { gap: 4px; flex-wrap: wrap; min-height: 46px; }
+  .combo { gap: 4px; min-height: 46px; }
   .command { flex-direction: column; align-items: stretch; gap: 10px; }
   footer.wrap { flex-wrap: wrap; padding-bottom: max(22px, env(safe-area-inset-bottom)); }
 }
@@ -274,6 +278,49 @@ button:active, a:active, .choice:active { filter: brightness(.92); }
   .choice input { appearance: auto; }
   .choice input::before, .choice input::after { display: none; }
   .combo[aria-pressed=true] { outline: 2px solid Highlight; }
+}
+#selection-note { margin-top: 8px; }
+.plan { padding: 14px 22px 18px; margin-top: 18px; }
+.plan .section-head { flex-wrap: wrap; gap: 4px 12px; }
+#restore-queue[aria-disabled=true] { color: var(--muted); cursor: default; text-decoration: none; font-weight: 450; }
+#alternatives { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px,100%), 1fr)); gap: 12px; }
+#alternatives:not(:empty) { margin-top: 14px; }
+.alternative {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  min-height: 58px;
+  min-width: 0;
+  text-align: left;
+  border: 1px solid var(--control);
+  border-radius: 10px;
+}
+.option-text { min-width: 0; display: grid; gap: 2px; }
+.option-text strong { font-size: var(--copy); font-weight: 650; }
+.option-text span { font-size: var(--label); color: var(--muted); }
+.choice-marker { flex: none; width: 18px; height: 18px; border: 1.5px solid var(--control); border-radius: 50%; }
+.alternative:hover { background: color-mix(in srgb, var(--green) 6%, var(--paper)); border-color: var(--green); }
+.alternative[aria-pressed=true] {
+  border-color: var(--green);
+  background: color-mix(in srgb, var(--green) 12%, var(--paper));
+  box-shadow: 0 0 0 1px var(--green);
+}
+.alternative[aria-pressed=true] .choice-marker {
+  border-color: var(--green);
+  background: radial-gradient(circle at center, var(--green) 0 45%, transparent 49%);
+}
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 800px) {
+  .plan { padding: 12px 16px 16px; margin-top: 14px; }
+  #alternatives { gap: 9px; }
+  .alternative { padding: 10px 12px; }
+  .plan .section-head { align-items: center; }
+}
+@media (forced-colors: active) {
+  .alternative[aria-pressed=true] { outline: 2px solid Highlight; }
+  .alternative[aria-pressed=true] .choice-marker { background: Highlight; }
 }
 </style>
 </head>
@@ -310,6 +357,7 @@ button:active, a:active, .choice:active { filter: brightness(.92); }
         </div>
         <div id="queue"></div>
         <p id="tip" class="muted"></p>
+        <p id="selection-note" class="muted" hidden></p>
       </section>
       <section id="stage" class="stage" aria-labelledby="stage-title">
         <div class="section-head">
@@ -364,6 +412,15 @@ button:active, a:active, .choice:active { filter: brightness(.92); }
         </div>
       </section>
     </div>
+    <section id="plan" class="plan panel" aria-labelledby="plan-title" hidden>
+      <div class="section-head">
+        <h2 id="plan-title">Queue options</h2>
+        <button id="restore-queue" class="text-button" type="button">Show full queue</button>
+      </div>
+      <p class="muted" id="plan-note"></p>
+      <div id="alternatives" role="group" aria-label="Preview a tested queue"></div>
+      <p id="plan-live" class="sr-only" role="status"></p>
+    </section>
     <section class="matrix panel" aria-labelledby="matrix-title">
       <div class="section-head">
         <h2 id="matrix-title">Checked combinations</h2>
@@ -378,8 +435,8 @@ button:active, a:active, .choice:active { filter: brightness(.92); }
     </details>
     <section class="get-started" id="start" hidden>
       <h2>Try it on your pull requests</h2>
-      <p>Replace the repository and PR numbers below. Requires Node.js 22.13+ and Git 2.43+.</p>
-      <div class="command"><code id="command">npx --yes github:jinseokim-a/mergecue#v0.1.0 github OWNER/REPO 12 34 --html report.html</code><button type="button" id="copy" aria-live="polite">Copy</button></div>
+      <p>Replace OWNER/REPO to check up to four open, non-draft PRs. Requires Node.js 22.13+ and Git 2.43+.</p>
+      <div class="command"><code id="command"></code><button type="button" id="copy" aria-live="polite">Copy</button></div>
       <p class="muted">The GitHub command downloads Git history. After installation you can also check local branches offline.</p>
       <code class="offline">mergecue check --base main branch-a branch-b</code>
     </section>
@@ -388,18 +445,37 @@ button:active, a:active, .choice:active { filter: brightness(.92); }
     <p>MergeCue · Static import checks in merge order</p>
     <button class="text-button" type="button" id="save">Download JSON ↓</button>
   </footer>
-  <script type="application/json" id="payload">{"report":{"schemaVersion":1,"base":{"ref":"main","sha":"0eb4ed7f2d059cc1e66f934f4425699e987de06c"},"candidates":[{"ref":"pr/41","sha":"8b19010b1aec2440a8099fec5ddf1ba7766624cb"},{"ref":"pr/42","sha":"cab9fe7cb45cf8c73156e25d3a40e55d7b411a76"},{"ref":"pr/43","sha":"3cfd4f41aea3c8eae2bd1cb3cc30d882b1e7f2f0"}],"baseline":{"issues":[],"skipped":[],"stats":{"files":3,"imports":1}},"checks":[{"refs":[],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":3,"imports":1}},{"refs":["pr/41"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":3,"imports":2}},{"refs":["pr/42"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":3,"imports":1}},{"refs":["pr/43"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":2}},{"refs":["pr/41","pr/42"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":3,"imports":2}},{"refs":["pr/41","pr/43"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":3}},{"refs":["pr/42","pr/43"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":2}},{"refs":["pr/41","pr/42","pr/43"],"status":"broken","issues":[{"kind":"ambiguous-export","file":"invoice.mjs","line":1,"specifier":"./index.mjs","symbol":"format","origins":["date.mjs","money.mjs"]}],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":3}}],"full":{"refs":["pr/41","pr/42","pr/43"],"status":"broken","issues":[{"kind":"ambiguous-export","file":"invoice.mjs","line":1,"specifier":"./index.mjs","symbol":"format","origins":["date.mjs","money.mjs"]}],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":3}},"skipped":[],"findings":[{"issue":{"kind":"ambiguous-export","file":"invoice.mjs","line":1,"specifier":"./index.mjs","symbol":"format","origins":["date.mjs","money.mjs"]},"refs":["pr/41","pr/42","pr/43"],"verified":true,"interaction":true}],"exhaustive":true},"alternate":{"schemaVersion":1,"base":{"ref":"main","sha":"0eb4ed7f2d059cc1e66f934f4425699e987de06c"},"candidates":[{"ref":"pr/41","sha":"d45525350f6953d92d36edc3582237bb8731f5d2"},{"ref":"pr/42","sha":"cab9fe7cb45cf8c73156e25d3a40e55d7b411a76"},{"ref":"pr/43","sha":"3cfd4f41aea3c8eae2bd1cb3cc30d882b1e7f2f0"}],"baseline":{"issues":[],"skipped":[],"stats":{"files":3,"imports":1}},"checks":[{"refs":[],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":3,"imports":1}},{"refs":["pr/41"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":3,"imports":3}},{"refs":["pr/42"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":3,"imports":1}},{"refs":["pr/43"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":2}},{"refs":["pr/41","pr/42"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":3,"imports":3}},{"refs":["pr/41","pr/43"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":4}},{"refs":["pr/42","pr/43"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":2}},{"refs":["pr/41","pr/42","pr/43"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":4}}],"full":{"refs":["pr/41","pr/42","pr/43"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":4}},"skipped":[],"findings":[],"exhaustive":true},"fixed":false,"repository":null,"demo":{"descriptions":{"pr/41":"Re-export the date helpers","pr/42":"Add a date formatter","pr/43":"Format the invoice total"},"fixLine":"export { format } from './money.mjs';"}}</script>
+  <script type="application/json" id="payload">{"report":{"schemaVersion":1,"base":{"ref":"main","sha":"0eb4ed7f2d059cc1e66f934f4425699e987de06c"},"candidates":[{"ref":"pr/41","sha":"8b19010b1aec2440a8099fec5ddf1ba7766624cb"},{"ref":"pr/42","sha":"cab9fe7cb45cf8c73156e25d3a40e55d7b411a76"},{"ref":"pr/43","sha":"3cfd4f41aea3c8eae2bd1cb3cc30d882b1e7f2f0"}],"baseline":{"issues":[],"skipped":[],"stats":{"files":3,"imports":1}},"checks":[{"refs":[],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":3,"imports":1}},{"refs":["pr/41"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":3,"imports":2}},{"refs":["pr/42"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":3,"imports":1}},{"refs":["pr/43"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":2}},{"refs":["pr/41","pr/42"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":3,"imports":2}},{"refs":["pr/41","pr/43"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":3}},{"refs":["pr/42","pr/43"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":2}},{"refs":["pr/41","pr/42","pr/43"],"status":"broken","issues":[{"kind":"ambiguous-export","file":"invoice.mjs","line":1,"specifier":"./index.mjs","symbol":"format","origins":["date.mjs","money.mjs"]}],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":3}}],"full":{"refs":["pr/41","pr/42","pr/43"],"status":"broken","issues":[{"kind":"ambiguous-export","file":"invoice.mjs","line":1,"specifier":"./index.mjs","symbol":"format","origins":["date.mjs","money.mjs"]}],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":3}},"skipped":[],"findings":[{"issue":{"kind":"ambiguous-export","file":"invoice.mjs","line":1,"specifier":"./index.mjs","symbol":"format","origins":["date.mjs","money.mjs"]},"refs":["pr/41","pr/42","pr/43"],"verified":true,"interaction":true}],"exhaustive":true,"plan":{"optimal":true,"options":[{"keep":["pr/41","pr/42"],"defer":["pr/43"],"skippedCount":0},{"keep":["pr/41","pr/43"],"defer":["pr/42"],"skippedCount":0},{"keep":["pr/42","pr/43"],"defer":["pr/41"],"skippedCount":0}]}},"alternate":{"schemaVersion":1,"base":{"ref":"main","sha":"0eb4ed7f2d059cc1e66f934f4425699e987de06c"},"candidates":[{"ref":"pr/41","sha":"d45525350f6953d92d36edc3582237bb8731f5d2"},{"ref":"pr/42","sha":"cab9fe7cb45cf8c73156e25d3a40e55d7b411a76"},{"ref":"pr/43","sha":"3cfd4f41aea3c8eae2bd1cb3cc30d882b1e7f2f0"}],"baseline":{"issues":[],"skipped":[],"stats":{"files":3,"imports":1}},"checks":[{"refs":[],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":3,"imports":1}},{"refs":["pr/41"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":3,"imports":3}},{"refs":["pr/42"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":3,"imports":1}},{"refs":["pr/43"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":2}},{"refs":["pr/41","pr/42"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":3,"imports":3}},{"refs":["pr/41","pr/43"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":4}},{"refs":["pr/42","pr/43"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":2}},{"refs":["pr/41","pr/42","pr/43"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":4}}],"full":{"refs":["pr/41","pr/42","pr/43"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":4}},"skipped":[],"findings":[],"exhaustive":true,"plan":{"optimal":true,"options":[{"keep":["pr/41","pr/42","pr/43"],"defer":[],"skippedCount":0}]}},"fixed":false,"repository":null,"version":"0.2.0","demo":{"descriptions":{"pr/41":"Re-export the date helpers","pr/42":"Add a date formatter","pr/43":"Format the invoice total"},"fixLine":"export { format } from './money.mjs';"}}</script>
   <script>'use strict';
 
 // The browser replays real checks from the CLI. A missing subset is untested.
 const byId = id => document.getElementById(id);
-const { report, alternate, fixed, demo, repository } = JSON.parse(byId('payload').textContent);
+const { report, alternate, fixed, demo, repository, version } = JSON.parse(byId('payload').textContent);
 const names = refs => refs.map(ref => ref.replace(/^pr\/(\d+)$/, '#$1')).join(' + ') || 'Base';
 const groupKey = refs => JSON.stringify(refs);
+// Keep the exact labels in the queue, accessible names and selected result.
+// Condense unusually long labels in the grid to prevent a single oversized row.
+function compactNames(refs) {
+  return refs.map(ref => {
+    const chars = Array.from(names([ref]));
+    if (chars.length <= 18) return chars.join('');
+    const position = current.candidates.findIndex(c => c.ref === ref) + 1;
+    return position + '. ' + chars.slice(0, 7).join('') + '…' + chars.slice(-5).join('');
+  }).join(' + ') || 'Base';
+}
+
+function combinationLabel(refs) {
+  if (demo && refs.length === 3) return 'All three';
+  if (current.candidates.length <= 4 || refs.length <= 3) return compactNames(refs);
+  const omitted = current.full.refs.filter(ref => !refs.includes(ref));
+  if (!omitted.length) return 'Full queue';
+  return omitted.length < refs.length ? 'Except ' + compactNames(omitted) : compactNames(refs);
+}
 let showingFix = fixed;
 let current = report;
 const toggles = new Map();
 const combinations = new Map();
+const alternatives = new Map();
 const notes = {
   'ambiguous-export': 'Ambiguous export', 'missing-module': 'Missing module', 'missing-export': 'Missing export',
 };
@@ -447,7 +523,20 @@ function setupQueue() {
     const all = [...toggles.keys()];
     setSelection(all.every(ref => toggles.get(ref).checked) ? [] : all);
   });
+  if (current.selection?.mode === 'open') {
+    const note = byId('selection-note');
+    note.hidden = false;
+    note.textContent = 'Oldest open, non-draft PRs first.' +
+      (current.selection.truncated ? ' More PRs may exist beyond this selection.' : '');
+  }
+  byId('restore-queue').addEventListener('click', event => {
+    if (event.currentTarget.getAttribute('aria-disabled') === 'true') return;
+    setSelection([...toggles.keys()]);
+    byId('plan-live').textContent = 'Showing the full queue.';
+  });
   if (!demo) return;
+  byId('command').textContent = 'npx --yes github:jinseokim-a/mergecue#v' + version +
+    ' github OWNER/REPO --open --plan --html report.html';
   byId('diagram').hidden = byId('repair').hidden = byId('start').hidden = false;
   byId('patch').textContent = '+ ' + demo.fixLine;
   byId('toggle-fix').addEventListener('click', () => {
@@ -458,7 +547,54 @@ function setupQueue() {
   });
 }
 
+// Plans refer exclusively to combinations saved by the CLI. A preview only
+// changes this document's selection and never alters the original queue.
+function populatePlan() {
+  const plan = current.plan;
+  const container = byId('alternatives');
+  byId('plan').hidden = !plan;
+  alternatives.clear();
+  container.replaceChildren();
+  if (!plan) return;
+  const first = plan.options[0];
+  const count = current.candidates.length;
+  const complete = first && first.defer.length === 0;
+  const coverage = first?.skippedCount ? ' Coverage is partial.' : '';
+  const proof = plan.optimal ? '' : ' Larger combinations may still work.';
+  byId('plan-title').textContent = !first ? 'No qualifying alternative' :
+    complete ? 'Full queue retained' : 'Keep ' + first.keep.length + ' of ' + count + ' changes';
+  byId('plan-note').textContent = !first
+    ? (plan.strict ? 'No tested group passed with full coverage.' : 'No nonempty group passed the available import checks.') + proof
+    : complete ? 'The full queue has no new errors in checked imports.' + coverage
+    : 'Preview a tested combination. Your branches stay unchanged.' + proof;
+  for (const option of plan.options) {
+    if (!option.defer.length) continue;
+    const key = groupKey(option.keep);
+    const button = make('button', undefined, 'alternative');
+    button.type = 'button';
+    const defer = names(option.defer);
+    const keep = names(option.keep);
+    const label = compactNames(option.defer);
+    const retained = option.keep.length > 3 ? option.keep.length + ' changes' : compactNames(option.keep);
+    const skips = option.skippedCount ? ' · ' + option.skippedCount + ' skipped' : '';
+    const copy = make('span', undefined, 'option-text');
+    copy.append(make('strong', 'Defer ' + label), make('span', 'Keep ' + retained + skips));
+    const marker = make('span', undefined, 'choice-marker');
+    marker.setAttribute('aria-hidden', 'true');
+    button.setAttribute('aria-label', 'Preview: defer ' + defer + ', keep ' + keep + skips);
+    button.title = 'Defer ' + defer + ' · Keep ' + keep + skips;
+    button.append(copy, marker);
+    button.addEventListener('click', () => {
+      setSelection(option.keep);
+      byId('plan-live').textContent = 'Showing ' + keep + '. Deferred ' + defer + '.' + skips;
+    });
+    alternatives.set(key, button);
+    container.append(button);
+  }
+}
+
 function populateChecks() {
+  populatePlan();
   populateCoverage();
   const container = byId('subsets');
   combinations.clear();
@@ -472,7 +608,11 @@ function populateChecks() {
     const button = make('button', undefined, 'combo');
     button.type = 'button';
     button.dataset.state = state;
-    const label = demo && check.refs.length === 3 ? 'All three' : names(check.refs);
+    const label = combinationLabel(check.refs);
+    if (label !== names(check.refs)) {
+      button.title = names(check.refs);
+      button.setAttribute('aria-label', label + '. ' + button.title + ', ' + labels[state]);
+    }
     button.append(make('span', label), make('span', labels[state], 'state'));
     button.addEventListener('click', () => setSelection(check.refs));
     container.append(button);
@@ -584,12 +724,16 @@ function showReport(check, refs, state) {
 }
 
 function update() {
+  byId('plan-live').textContent = '';
   const refs = [...toggles].filter(([, input]) => input.checked).map(([ref]) => ref);
   const key = groupKey(refs);
   const check = combinations.get(key)?.check;
   const state = stateOf(check);
   byId('select-all').textContent = refs.length === toggles.size ? 'Clear all' : 'Select all';
   for (const [id, { button }] of combinations) button.setAttribute('aria-pressed', String(id === key));
+  for (const [id, button] of alternatives) button.setAttribute('aria-pressed', String(id === key));
+  // Keep the reset control in place when users step through alternatives.
+  byId('restore-queue').setAttribute('aria-disabled', String(refs.length === toggles.size));
   byId('stage').dataset.state = state;
   byId('verdict').textContent = {
     clear: '✓ No new errors', broken: '× Import error', conflict: '× Git conflict',
@@ -606,7 +750,7 @@ function populateCoverage() {
   byId('coverage-title').textContent = `Full queue coverage · ${baseIssues.length} base issues · ${skipped.length} skipped`;
   coverage.replaceChildren(make('p', current.full.status === 'conflict'
     ? 'Git could not merge this queue. No combined import check was possible.'
-    : 'MergeCue checks relative static JS and TS imports. It never runs application code. Runtime behavior, dependencies and type correctness need separate tests.'));
+    : 'MergeCue checks static relative imports and supported JS and TS path aliases. It never runs application code. Runtime behavior, dependencies and type correctness need separate tests.'));
   for (const { file, line, kind } of baseIssues.slice(0, 50)) coverage.append(make('p', `${file}:${line} · ${notes[kind]} in base`));
   for (const { file, line, reason, specifier } of skipped.slice(0, 50)) {
     coverage.append(make('p', `${file}:${line} · ${reason.replaceAll('-', ' ')} ${specifier}`));

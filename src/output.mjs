@@ -36,6 +36,10 @@ export function render(report, { format = 'text', demo = false, fixed = false } 
   }[full.status];
   lines.push(`${md ? '## ' : ''}${name} — ${title}`, '',
     `Base ${show(report.base.ref)} (${show(report.base.sha.slice(0, 8))}) → ${refs(candidates.map(c => c.ref))}`, '');
+  if (report.selection?.mode === 'open') {
+    lines.push('Selected the oldest open non-draft PRs targeting ' + show(report.base.ref) + '.' +
+      (report.selection.truncated ? ' More PRs may exist beyond this selection.' : ''), '');
+  }
   if (full.status === 'conflict') {
     lines.push('Git stopped before the combined import check. Resolve these conflicts first.', '');
     for (const file of full.conflicts.slice(0, 20)) lines.push(`- ${show(file)}`);
@@ -58,6 +62,20 @@ export function render(report, { format = 'text', demo = false, fixed = false } 
   }
   if (findings.length > 20) lines.push(`${findings.length - 20} more findings. Use JSON for the full list.`, '');
   if (demo && !fixed) lines.push(`Try the fix with ${show('mergecue demo --fixed')}.`, '');
+  if (report.plan) {
+    const { options, optimal, strict } = report.plan;
+    lines.push((md ? '### ' : '') + 'Queue alternatives', '');
+    if (!options.length) {
+      lines.push('No nonempty checked subset met the ' + (strict ? 'strict ' : '') + 'coverage and import requirements.');
+    }
+    for (const { keep, defer, skippedCount } of options) {
+      const decision = defer.length ? 'Keep ' + refs(keep) + ' · Defer ' + refs(defer) : 'Keep the full queue';
+      lines.push('- ' + decision + (skippedCount ? ' · Partial coverage (' + skippedCount + ' skipped)' : ''));
+    }
+    if (!optimal) lines.push('Search incomplete. A larger working combination may exist.');
+    else if (options[0]?.defer.length) lines.push('No larger subset passed these checks in the supplied order.');
+    lines.push('');
+  }
   if (report.exhaustive) {
     lines.push(`${md ? '### ' : ''}All ${checks.length} combinations in input order`, '');
     for (const c of checks) {
