@@ -71,6 +71,18 @@ function reduceWitness(start, reproduces) {
   }
 }
 
+// A missing observation is not a negative observation. Index only uncertainty
+// about relative requests so an unrelated package import cannot mask a result.
+function gaps(skipped) {
+  const unresolved = new Map();
+  for (const { file, specifier, reason } of skipped) {
+    if (['external', 'dynamic-import', 'unsupported-extension', 'unsupported-specifier'].includes(reason)) continue;
+    if (!unresolved.has(file)) unresolved.set(file, new Set());
+    unresolved.get(file).add(specifier);
+  }
+  return unresolved;
+}
+
 export function rehearse({ repo, analyze, base, refs, maxChecks = 120 }) {
   validate(base, refs, maxChecks);
   const resolve = ref => ({ ref, sha: repo.resolve(ref) });
@@ -81,6 +93,7 @@ export function rehearse({ repo, analyze, base, refs, maxChecks = 120 }) {
   const existing = occurrences(baseline.issues);
   const merges = new Map([[0, { ok: true, commit: resolvedBase.sha }]]);
   const checked = new Map();
+  const coverage = new WeakMap();
   let skipped = [];
 
   function merge(mask) {
@@ -109,6 +122,7 @@ export function rehearse({ repo, analyze, base, refs, maxChecks = 120 }) {
       skippedCount: report?.skipped.length ?? 0,
       stats: report?.stats ?? { files: 0, imports: 0 },
     };
+    if (report?.skipped.length) coverage.set(result, gaps(report.skipped));
     checked.set(mask, result);
     return result;
   }
@@ -126,7 +140,11 @@ export function rehearse({ repo, analyze, base, refs, maxChecks = 120 }) {
   function observed(result, id) {
     if (!result || result.status === 'conflict') return undefined;
     if (!matches.has(result)) matches.set(result, compare(result.issues, targets).matched);
-    return matches.get(result).has(id);
+    if (matches.get(result).has(id)) return true;
+    const { file, specifier } = full.issues[id];
+    const missed = coverage.get(result)?.get(file);
+    if (missed?.has('') || missed?.has(specifier)) return undefined;
+    return false;
   }
 
   function witnesses(id) {

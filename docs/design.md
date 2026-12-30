@@ -13,7 +13,7 @@ MergeCue answers a narrow question. Does combining these committed changes, in t
 
 `schemaVersion` is `1`. `base` and `candidates` record refs and commit IDs. GitHub reports also include `repository`. `baseline` contains existing issues and skips. `checks` contains every saved selection. `full` is the complete input sequence. `skipped` lists the full queue's coverage gaps. `findings` describes new issues in that queue.
 
-- `verified` means every one-member removal from the reported set produced an analyzed, conflict-free snapshot without that diagnostic. It describes the detector's observations. Partial coverage and unsupported syntax still limit what those observations establish.
+- `verified` means every one-member removal from the reported set produced an analyzed, conflict-free snapshot without that diagnostic. It describes the detector's observations. A skipped matching relative request or an unparseable consumer cannot establish absence. A skip for an unrelated package or dynamic import does not invalidate the observation.
 - `interaction` additionally requires at least two participants and no matching finding in the participating single checks. A smaller set elsewhere in the queue can produce the same diagnostic.
 - `exhaustive` refers to subsets in the supplied order. Reordering branches may change merge results.
 - `stats.files` counts input source files, including files with parser skips. `stats.imports` counts resolved or attempted relative bindings, or one request for a bare side-effect import, star or namespace. One statement can produce multiple checks or multiple skips.

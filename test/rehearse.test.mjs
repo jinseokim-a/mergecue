@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createAnalyzer } from '../src/graph.mjs';
 import { rehearse } from '../src/rehearse.mjs';
 
 const sha = n => n.toString(16).padStart(40, '0');
@@ -243,4 +244,50 @@ test('rejects invalid refs and infeasible or noninteger budgets before repositor
   }
   assert.throws(() => rehearse({ ...input, refs: ['a', 'b', 'c', 'd'], maxChecks: 15 }), RangeError);
   assert.throws(() => rehearse({ ...input, refs: ['a', 'b', 'c', 'd', 'e'], maxChecks: 6 }), RangeError);
+});
+
+test('a skipped matching import cannot prove that removing a branch fixes the finding', () => {
+  const failure = issue('format');
+  for (const [reason, specifier] of [
+    ['unknown-exports', './lib.js'], ['ambiguous-path', './lib.js'],
+    ['resolution-limit', './lib.js'], ['syntax-error', ''], ['file-too-large', ''],
+  ]) {
+    const skipped = { file: failure.file, line: 5, reason, specifier };
+    const input = fixture(['add-consumer', 'remove-star'], selected => {
+      if (selected.length === 2) return report([failure]);
+      if (selected[0] === 'add-consumer') return report([], [skipped]);
+      return report();
+    });
+    const result = rehearse(input);
+    assert.equal(result.full.status, 'broken');
+    assert.equal(result.findings[0].verified, false, reason);
+    assert.equal(result.findings[0].interaction, false, reason);
+  }
+});
+
+test('unrelated skips in the same file leave a measured failure attributable', () => {
+  const failure = issue('format');
+  const gaps = [
+    { file: 'use.js', line: 1, reason: 'external', specifier: 'some-package' },
+    { file: 'use.js', line: 2, reason: 'unknown-exports', specifier: './other.js' },
+    { file: 'use.js', line: 3, reason: 'dynamic-import', specifier: './lib.js' },
+  ];
+  const result = rehearse(fixture(['a', 'b'], refs => report(refs.length === 2 ? [failure] : [], gaps)));
+  assert.equal(result.findings[0].verified, true);
+  assert.equal(result.findings[0].interaction, true);
+});
+
+test('an opaque package star makes attribution uncertain even when the full import definitely breaks', () => {
+  const analyze = createAnalyzer();
+  const result = rehearse(fixture(['consumer', 'remove-star'], selected => {
+    const files = new Map([['lib.js', selected.includes('remove-star') ? 'export {};' : "export * from 'external';"]]);
+    if (selected.includes('consumer')) files.set('use.js', "import { format } from './lib.js';");
+    return analyze(files);
+  }));
+  const [finding] = result.findings;
+  assert.equal(finding.issue.kind, 'missing-export');
+  assert.equal(result.full.skippedCount, 0);
+  assert.ok(result.checks.find(c => c.refs.join() === 'consumer').skippedCount > 0);
+  assert.equal(finding.verified, false);
+  assert.equal(finding.interaction, false);
 });
