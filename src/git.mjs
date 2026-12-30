@@ -1,8 +1,9 @@
 import { isUtf8 } from 'node:buffer';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, resolve as absolute } from 'node:path';
+import { isConfigPath } from './paths.mjs';
 
 const MiB = 1024 * 1024;
 const controls = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
@@ -74,11 +75,16 @@ function objectId(repo, value) {
 // Git can freshen a borrowed loose object or an entire pack when writing an
 // identical object (notably on binary conflicts). Never give merge-tree or
 // commit-tree an alternate. Pack only missing inputs into the private store.
-function materialize(repo, revisions) {
-  const { stdout } = git(repo.reader, ['rev-list', '--objects', '--no-object-names', ...revisions]);
-  const ids = stdout.toString().trim().split('\n').filter(id => !repo.packed.has(id));
+function materialize(repo, revisions, single) {
+  // An accounted commit includes its complete tree, but not necessarily its
+  // parents. Never prune the history walk for multiple merge bases.
+  const tips = single ? revisions.filter(id => !repo.inputs.has(id)) : revisions;
+  if (!tips.length) return;
+  const { stdout } = git(repo.reader, ['rev-list', '--objects', '--no-object-names',
+    ...(single ? ['--no-walk'] : []), ...tips]);
+  const ids = stdout.toString().trim().split('\n').filter(id => !repo.inputs.has(id));
   if (!ids.length) return;
-  if (ids.length + repo.packed.size > 250_000) throw new GitError('Merge inputs exceed 250,000 objects');
+  if (ids.length + repo.inputs.size > 250_000) throw new GitError('Merge inputs exceed 250,000 objects');
   const input = ids.join('\n') + '\n';
   const sizes = git(repo.reader, ['cat-file', '--batch-check=%(objectsize)', '--buffer'], { input });
   let bytes = repo.bytes;
@@ -87,10 +93,17 @@ function materialize(repo, revisions) {
     bytes += Number(size);
     if (bytes > 1024 * MiB) throw new GitError('Merge inputs exceed 1 GiB uncompressed');
   }
-  git(repo.reader, ['pack-objects', '--threads=1', '--window=0', '--compression=1', 'objects/pack/pack'], { input });
+  // merge-tree and commit-tree write loose objects here. Charge those inputs
+  // too, including new subtrees and blobs, but don't copy them into a pack.
+  const missing = repo.inputs.size ? ids.filter(id =>
+    !existsSync(join(repo.cwd, 'objects', id.slice(0, 2), id.slice(2)))) : ids;
+  if (missing.length) {
+    git(repo.reader, ['pack-objects', '--threads=1', '--window=0', '--compression=1', 'objects/pack/pack'],
+      { input: missing.length === ids.length ? input : missing.join('\n') + '\n' });
+  }
   repo.bytes = bytes;
   // Retain slices of the new IDs only, not the full rev-list from each merge.
-  for (const id of input.trimEnd().split('\n')) repo.packed.add(id);
+  for (const id of input.trimEnd().split('\n')) repo.inputs.add(id);
 }
 
 function simulate(repo, left, right) {
@@ -103,7 +116,7 @@ function simulate(repo, left, right) {
   // A single explicit base needs just three snapshots. Criss-cross histories
   // need the reachable graph so Git can recursively merge the bases itself.
   const single = repo.oid.test(ancestor);
-  materialize(repo, single ? ['--no-walk', left, right, ancestor] : [left, right]);
+  materialize(repo, single ? [left, right, ancestor] : [left, right], single);
   const options = single ? [`--merge-base=${ancestor}`] : [];
 
   // With messages disabled Git emits only tree NUL [path NUL ...]. Status 1
@@ -129,8 +142,8 @@ function listSources(repo, commit) {
     if (!/^100(?:644|755) blob /.test(entry)) continue;
     const tab = entry.indexOf('\t');
     const path = entry.slice(tab + 1);
-    if (!/\.(?:m?[jt]s|[jt]sx)$/i.test(path) || /\.d\.m?ts$/i.test(path) ||
-        /(?:^|\/)(?:node_modules|\.git)\//i.test(path)) continue;
+    if (/(?:^|\/)(?:node_modules|\.git)\//i.test(path)) continue;
+    if (!isConfigPath(path) && (!/\.(?:m?[jt]s|[jt]sx)$/i.test(path) || /\.d\.m?ts$/i.test(path))) continue;
     if (/(?:^|\/)\.{0,2}(?:\/|$)/.test(path)) throw new GitError(`Invalid source path: ${path}`);
     const [, , oid, length] = entry.slice(0, tab).split(/ +/);
     const size = Number(length);
@@ -160,9 +173,25 @@ function readBatch(repo, batch) {
   }
 }
 
-// Deduplicate within each snapshot. Retain at most 16 MiB / 4096 blobs from
-// the preceding snapshot for related commits; never cache a caller's Map.
-function snapshot(repo, commit, cache) {
+// Prioritize the current snapshot, then keep older blobs in spare capacity:
+// checking different subsets often removes and restores the same files.
+function retainBlobs(blobs, previous) {
+  const cache = new Map();
+  let retained = 0;
+  for (const entries of [blobs, previous]) {
+    for (const [oid, { size, text }] of entries) {
+      if (cache.size === 4096 || retained + size > 16 * MiB) break;
+      if (cache.has(oid)) continue;
+      // Detach new keys from their potentially large ls-tree output strings.
+      const entry = previous.get(oid) ?? { oid: Buffer.from(oid).toString(), size, text };
+      cache.set(entry.oid, entry);
+      retained += size;
+    }
+  }
+  return cache;
+}
+
+function snapshot(repo, commit) {
   const files = listSources(repo, commit);
   const blobs = new Map();
   let batch = [];
@@ -170,7 +199,7 @@ function snapshot(repo, commit, cache) {
   for (const file of files.values()) {
     if (blobs.has(file.oid)) continue;
     blobs.set(file.oid, file);
-    file.text = cache.get(file.oid);
+    file.text = repo.cache.get(file.oid)?.text;
     if (file.text !== undefined) continue;
     if (bytes + file.size > 8 * MiB || batch.length === 4096) {
       readBatch(repo, batch);
@@ -181,13 +210,7 @@ function snapshot(repo, commit, cache) {
     bytes += file.size;
   }
   if (batch.length) readBatch(repo, batch);
-  cache.clear();
-  let retained = 0;
-  for (const { oid, size, text } of blobs.values()) {
-    if (cache.size === 4096 || retained + size > 16 * MiB) break;
-    cache.set(oid, text);
-    retained += size;
-  }
+  repo.cache = retainBlobs(blobs, repo.cache);
   const sources = new Map();
   for (const [path, { oid }] of files) sources.set(path, blobs.get(oid).text);
   return sources;
@@ -209,9 +232,10 @@ export function openRepository(cwd) {
   const dir = mkdtempSync(join(tmpdir(), 'mergecue-'));
   // Git's C-quoted alternate syntax keeps ':' inside a single directory name.
   const alternate = `"${objects.replace(/["\\]/g, '\\$&')}"`;
-  const reader = { cwd: dir, oid, env: { ...source.env, GIT_ALTERNATE_OBJECT_DIRECTORIES: alternate } };
-  const repo = { cwd: dir, oid, env: source.env, reader, packed: new Set(), bytes: 0 };
-  const cache = new Map();
+  // Pin private commands to the bare store even if TMPDIR is inside a checkout.
+  const env = { ...source.env, GIT_DIR: '.' };
+  const reader = { cwd: dir, oid, cache: new Map(), env: { ...env, GIT_ALTERNATE_OBJECT_DIRECTORIES: alternate } };
+  const repo = { cwd: dir, oid, env, reader, inputs: new Set(), bytes: 0 };
   let disposed = false;
   function ensureOpen() {
     if (disposed) throw new GitError('Git repository has been disposed');
@@ -219,8 +243,8 @@ export function openRepository(cwd) {
   function dispose() {
     if (disposed) return;
     rmSync(dir, { recursive: true, force: true });
-    cache.clear();
-    repo.packed.clear();
+    reader.cache.clear();
+    repo.inputs.clear();
     disposed = true;
   }
   try {
@@ -247,7 +271,7 @@ export function openRepository(cwd) {
     },
     sources(commit) {
       ensureOpen();
-      return snapshot(reader, objectId(repo, commit), cache);
+      return snapshot(reader, objectId(repo, commit));
     },
     dispose,
   };

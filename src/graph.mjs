@@ -1,9 +1,7 @@
-import { posix as path } from 'node:path';
 import { parse } from '@babel/parser';
+import { implicitTypeImports } from './type-uses.mjs';
+import { createPathResolver, isConfigPath, isSourcePath } from './paths.mjs';
 
-const extensions = ['.js', '.mjs', '.jsx', '.ts', '.mts', '.tsx'];
-const substitutions = new Map([['', extensions], ['.js', ['.ts', '.tsx']], ['.mjs', ['.mts']]]);
-const declarationFile = /\.d\.m?ts$/;
 const defaultBinding = Symbol('default expression');
 const namespace = Symbol('module namespace');
 const nameOf = node => node.name ?? node.value;
@@ -60,7 +58,7 @@ function scanUnsupported(program, summary, locals) {
 
 // A named export points either to a local binding or to the original request.
 // Never put AST nodes or snapshot-specific resolution results in a summary.
-function summarize(program) {
+function summarize(program, typeUses) {
   const named = new Map();
   const locals = new Map();
   const summary = { named, requests: [], stars: [], notes: [], opaque: false };
@@ -73,7 +71,11 @@ function summarize(program) {
       return edge;
     }
     if (node.type === 'ImportDeclaration') {
-      if (!node.specifiers.length && node.importKind !== 'type') request(node);
+      // With verbatim emission, inline type specifiers are erased individually.
+      // An all-type list still leaves an empty runtime module request.
+      if (node.importKind !== 'type' && node.specifiers.every(spec => spec.importKind === 'type')) {
+        request(node).verbatimOnly = node.specifiers.length > 0;
+      }
       for (const spec of node.specifiers) {
         const local = spec.local.name;
         if (node.importKind === 'type' || spec.importKind === 'type') {
@@ -81,14 +83,18 @@ function summarize(program) {
         } else {
           const name = spec.type === 'ImportDefaultSpecifier' ? 'default'
             : spec.imported ? nameOf(spec.imported) : null;
-          locals.set(local, request(spec, name));
+          const edge = request(spec, name);
+          if (typeUses?.has(local)) edge.onlyUsedAsType = true;
+          locals.set(local, edge);
         }
       }
     } else if (node.type === 'ExportAllDeclaration') {
       if (node.exportKind !== 'type') summary.stars.push(request(node));
     } else if (node.type === 'ExportNamedDeclaration' && !node.declaration) {
       if (node.exportKind === 'type') continue;
-      if (node.source && !node.specifiers.length) request(node);
+      if (node.source && node.specifiers.every(spec => spec.exportKind === 'type')) {
+        request(node).verbatimOnly = node.specifiers.length > 0;
+      }
       for (const spec of node.specifiers) {
         if (spec.exportKind === 'type') continue;
         const local = spec.local ? nameOf(spec.local) : null;
@@ -124,7 +130,7 @@ function summarize(program) {
 
 function parseFile(file, source) {
   const opaque = (reason, line = 1) => ({ opaque: true, requests: [], notes: [{ line, reason, specifier: '' }] });
-  if (declarationFile.test(file) || !extensions.includes(path.extname(file))) return opaque('unsupported-file');
+  if (!isSourcePath(file)) return opaque('unsupported-file');
   if (source.length > 1024 * 1024) return opaque('file-too-large');
   const plugins = /\.m?ts$/.test(file) ? [] : ['jsx'];
   if (/\.(?:ts|mts|tsx)$/.test(file)) plugins.push('typescript');
@@ -136,26 +142,8 @@ function parseFile(file, source) {
     if (error instanceof SyntaxError) return opaque('syntax-error', error.loc?.line);
     throw error;
   }
-  return summarize(ast.program);
-}
-
-function resolvePath(files, file, specifier) {
-  if (!/^\.{1,2}(?:\/|$)/.test(specifier)) return { reason: 'external' };
-  if (/[\\%?#\x00-\x1f]/.test(specifier) || declarationFile.test(specifier)) {
-    return { reason: 'unsupported-specifier' };
-  }
-  const base = path.join(path.dirname(file), specifier);
-  if (files.has(base)) return { target: base };
-  const directory = /(?:^|\/)\.{0,2}$/.test(specifier);
-  const ext = directory ? '' : path.extname(base);
-  if (ext && !extensions.includes(ext)) return { reason: 'unsupported-extension' };
-  const stem = base.slice(0, base.length - ext.length);
-  const candidates = directory ? [] : (substitutions.get(ext) ?? []);
-  let matches = candidates.map(suffix => stem + suffix).filter(p => !declarationFile.test(p) && files.has(p));
-  if (!matches.length && !ext) {
-    matches = extensions.map(suffix => path.join(base, 'index' + suffix)).filter(p => files.has(p));
-  }
-  return matches.length > 1 ? { reason: 'ambiguous-path' } : { target: matches[0] };
+  const typeUses = plugins.includes('typescript') ? implicitTypeImports(ast.program) : null;
+  return summarize(ast.program, typeUses);
 }
 
 // Walk (module, export name) pairs, not paths. A cycle contributes no new
@@ -211,7 +199,8 @@ function createResolver(modules, targets) {
   };
 }
 
-function check(files, modules) {
+function check(modules, configs) {
+  const { resolvePath, preservesImports } = createPathResolver(modules, configs);
   const issues = [];
   const skipped = [];
   const targets = new Map();
@@ -224,7 +213,12 @@ function check(files, modules) {
     for (const note of mod.notes) skip(file, note, note.reason);
     for (const edge of mod.requests) {
       const { specifier } = edge;
-      if (!paths.has(specifier)) paths.set(specifier, resolvePath(files, file, specifier));
+      if (edge.verbatimOnly && !preservesImports(file)) continue;
+      if (edge.onlyUsedAsType && !preservesImports(file)) {
+        skip(file, edge, 'implicit-type-import');
+        continue;
+      }
+      if (!paths.has(specifier)) paths.set(specifier, resolvePath(file, specifier));
       const { target, reason } = paths.get(specifier);
       if (reason) skip(file, edge, reason);
       else targets.set(edge, target);
@@ -246,7 +240,7 @@ function check(files, modules) {
     }
   }
   skipped.sort((a, b) => a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line);
-  return { issues, skipped, stats: { files: files.size, imports: targets.size } };
+  return { issues, skipped, stats: { files: modules.size, imports: targets.size } };
 }
 
 export function createAnalyzer() {
@@ -254,10 +248,15 @@ export function createAnalyzer() {
   let previous = new Map();
   return function analyze(files) {
     const modules = new Map();
+    const configs = new Map();
     const next = new Map();
     let characters = 0;
     for (const file of [...files.keys()].sort()) {
       const source = files.get(file);
+      if (isConfigPath(file)) {
+        configs.set(file, source);
+        continue;
+      }
       const prior = previous.get(file);
       const summary = prior?.source === source ? prior.summary : parseFile(file, source);
       modules.set(file, summary);
@@ -267,6 +266,6 @@ export function createAnalyzer() {
       }
     }
     previous = next;
-    return check(files, modules);
+    return check(modules, configs);
   };
 }
