@@ -1,0 +1,32 @@
+name: Report a missed or incorrect import error
+description: Share a small example where MergeCue disagrees with the runtime or bundler.
+title: "Import check — "
+body:
+  - type: markdown
+    attributes:
+      value: Keep private code, repository names and credentials out of this public form. Use a synthetic example.
+  - type: textarea
+    id: history
+    attributes:
+      label: What changed in each branch?
+      description: List the base files, each independent edit and the merge order.
+      placeholder: |
+        main has an index that re-exports money.js
+        branch A adds an export
+        branch B imports that name
+    validations:
+      required: true
+  - type: textarea
+    id: observation
+    attributes:
+      label: What did MergeCue report, and what did you expect?
+      description: Include a sanitized command, any skipped checks and the runtime or bundler result.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: MergeCue, Node, Git and OS versions
+      placeholder: MergeCue 0.1.0, Node 24, Git 2.50, macOS
+    validations:
+      required: true
