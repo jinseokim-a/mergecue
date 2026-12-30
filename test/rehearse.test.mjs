@@ -291,3 +291,17 @@ test('an opaque package star makes attribution uncertain even when the full impo
   assert.equal(finding.verified, false);
   assert.equal(finding.interaction, false);
 });
+
+test('an external skipped request cannot prove absence when another branch introduces the alias', () => {
+  const analyze = createAnalyzer();
+  const input = fixture(['alias', 'import'], refs => {
+    const files = new Map([['lib.js', 'export {};']]);
+    if (refs.includes('alias')) files.set('jsconfig.json', '{"compilerOptions":{"paths":{"api":["./lib"]}}}');
+    if (refs.includes('import')) files.set('client.js', "import {x} from 'api';");
+    return analyze(files);
+  });
+  const report = rehearse(input);
+  assert.equal(report.full.status, 'broken');
+  assert.equal(report.findings[0].verified, false);
+  assert.equal(report.findings[0].interaction, false);
+});

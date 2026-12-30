@@ -1,3 +1,5 @@
+import { planQueue } from './plan.mjs';
+
 function validate(base, refs, maxChecks) {
   if (!Array.isArray(refs)) throw new TypeError('refs must be an array');
   if (refs.length < 1 || refs.length > 20) throw new RangeError('Expected 1 to 20 refs');
@@ -71,20 +73,22 @@ function reduceWitness(start, reproduces) {
   }
 }
 
-// A missing observation is not a negative observation. Index only uncertainty
-// about relative requests so an unrelated package import cannot mask a result.
+// A bare specifier can switch between an external package and a local alias
+// across snapshots. Only a skip for the same request should block attribution.
 function gaps(skipped) {
   const unresolved = new Map();
   for (const { file, specifier, reason } of skipped) {
-    if (['external', 'dynamic-import', 'unsupported-extension', 'unsupported-specifier'].includes(reason)) continue;
+    if (['dynamic-import', 'unsupported-extension', 'unsupported-specifier'].includes(reason)) continue;
+    if (!specifier && (reason === 'external' || reason === 'implicit-type-import')) continue;
     if (!unresolved.has(file)) unresolved.set(file, new Set());
     unresolved.get(file).add(specifier);
   }
   return unresolved;
 }
 
-export function rehearse({ repo, analyze, base, refs, maxChecks = 120 }) {
+export function rehearse({ repo, analyze, base, refs, maxChecks = 120, plan = false, strict = false }) {
   validate(base, refs, maxChecks);
+  if (typeof plan !== 'boolean' || typeof strict !== 'boolean') throw new TypeError('plan and strict must be booleans');
   const resolve = ref => ({ ref, sha: repo.resolve(ref) });
   const resolvedBase = resolve(base);
   const candidates = refs.map(resolve);
@@ -153,11 +157,26 @@ export function rehearse({ repo, analyze, base, refs, maxChecks = 120 }) {
       .sort((a, b) => checked.get(a).refs.length - checked.get(b).refs.length);
   }
 
-  for (const id of full.issues.keys()) {
-    if (checked.size >= maxChecks || checked.size === all + 1) break;
-    const [start] = witnesses(id);
-    reduceWitness(start, mask => observed(check(mask), id));
+  function isolate() {
+    for (const id of full.issues.keys()) {
+      if (checked.size >= maxChecks || checked.size === all + 1) break;
+      const [start] = witnesses(id);
+      reduceWitness(start, mask => observed(check(mask), id));
+    }
   }
+
+  // The first failed merge is already cached, as are all preceding prefixes.
+  function conflictBit(mask) {
+    let prefix = 0;
+    for (const bit of members(mask)) {
+      prefix |= bit;
+      if (!merges.get(prefix).ok) return bit;
+    }
+  }
+
+  let proposal;
+  if (plan) proposal = planQueue({ all, checked, check, maxChecks, strict, conflictBit, isolate });
+  else isolate();
 
   // Reuse evidence from every diagnostic, including checks made for later findings.
   const findings = full.issues.map((issue, id) => {
@@ -184,5 +203,6 @@ export function rehearse({ repo, analyze, base, refs, maxChecks = 120 }) {
     skipped,
     findings,
     exhaustive: checked.size === all + 1,
+    ...(plan ? { plan: proposal } : {}),
   };
 }
