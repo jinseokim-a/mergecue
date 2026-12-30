@@ -1,0 +1,54 @@
+name: MergeCue
+description: Rehearse a set of PRs or Git refs and isolate new static import failures.
+author: jinseokim-a
+branding:
+  icon: git-merge
+  color: green
+inputs:
+  pull-requests:
+    description: Space-separated open pull request numbers, in merge order. Omit for local refs.
+    required: false
+  token:
+    description: Optional GitHub.com token with contents and pull requests read access.
+    required: false
+  base:
+    description: Base revision in the checked-out repository. Required with refs.
+    required: false
+  refs:
+    description: Space-separated local Git refs in merge order. Omit for pull-requests.
+    required: false
+  strict:
+    description: Fail if the combined scan skipped requests or found no supported files.
+    default: 'false'
+    required: false
+outputs:
+  status:
+    description: The combined check status (clear, broken or conflict).
+    value: ${{ steps.rehearse.outputs.status }}
+  skipped:
+    description: Count of skipped entries for the combined check.
+    value: ${{ steps.rehearse.outputs.skipped }}
+  report:
+    description: Absolute path to the JSON report in the runner temporary directory.
+    value: ${{ steps.rehearse.outputs.report }}
+  html:
+    description: Absolute path to the standalone HTML report in the runner temporary directory.
+    value: ${{ steps.rehearse.outputs.html }}
+runs:
+  using: composite
+  steps:
+    - name: Prepare MergeCue
+      shell: bash
+      run: |
+        cd "$GITHUB_ACTION_PATH"
+        npm ci --ignore-scripts --omit=dev --no-fund --no-audit
+    - name: Rehearse selected changes
+      id: rehearse
+      shell: bash
+      env:
+        MC_PRS: ${{ inputs.pull-requests }}
+        MC_BASE: ${{ inputs.base }}
+        MC_REFS: ${{ inputs.refs }}
+        MC_STRICT: ${{ inputs.strict }}
+        MERGECUE_GITHUB_TOKEN: ${{ inputs.token }}
+      run: node "$GITHUB_ACTION_PATH/scripts/action.mjs"

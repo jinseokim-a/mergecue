@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'sha256-{{jsHash}}'; style-src 'sha256-{{cssHash}}'; img-src data:">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="Rehearse combinations of pull requests and isolate broken imports before merging.">
+  <title>MergeCue · Import rehearsal</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='9' fill='%23152824'/%3E%3Cpath d='M9 8v5q0 5 5 5h8q5 0 5 5v5M9 28v-5q0-5 5-5h8q5 0 5-5V8' stroke='%23c2fb72' stroke-width='4' fill='none'/%3E%3C/svg%3E">
+  <style>{{style}}</style>
+</head>
+<body>
+  <header class="mast">
+    <div class="wrap nav">
+      <div class="brand">
+        <svg width="32" height="32" viewBox="0 0 36 36" aria-hidden="true">
+          <rect width="36" height="36" rx="9" fill="#bdff83"/>
+          <path d="M9 8v5q0 5 5 5h8q5 0 5 5v5M9 28v-5q0-5 5-5h8q5 0 5-5V8" stroke="#152824" stroke-linecap="round" stroke-width="3.6" fill="none"/>
+        </svg>
+        MergeCue
+      </div>
+      <span class="nav-label" id="mode">Import rehearsal</span>
+      <a href="https://github.com/jinseokim-a/mergecue" target="_blank" rel="noopener noreferrer" class="repo-link">
+        View on GitHub <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg>
+      </a>
+    </div>
+  </header>
+  <main class="wrap">
+    <noscript>Enable JavaScript to explore the saved checks. All report data is included in this file.</noscript>
+    <div class="intro">
+      <div class="source" id="source"></div>
+      <div aria-live="polite" aria-atomic="true">
+        <h1 id="headline"></h1>
+        <p id="explanation"></p>
+      </div>
+    </div>
+    <div class="workspace">
+      <section class="candidates panel" aria-labelledby="queue-title">
+        <div class="section-head">
+          <h2 id="queue-title">Merge queue</h2>
+          <button type="button" id="select-all" class="text-button">Select all</button>
+        </div>
+        <div id="queue"></div>
+        <p id="tip" class="muted"></p>
+      </section>
+      <section id="stage" class="stage" aria-labelledby="stage-title">
+        <div class="section-head">
+          <h2 id="stage-title">Import trace</h2>
+          <span id="verdict"></span>
+        </div>
+        <div id="diagram" hidden>
+          <div class="diagram" aria-hidden="true">
+            <div class="block money">
+              <div>money.mjs</div>
+              <span>format</span>
+            </div>
+            <div class="block date" id="date">
+              <div>date.mjs</div>
+              <span id="date-export">format</span>
+            </div>
+            <svg class="join" viewBox="0 0 100 162" preserveAspectRatio="none" fill="none">
+              <path id="money-line" d="M0 35H21C54 35 46 81 76 81H100"/>
+              <path id="date-line" d="M0 127H21C54 127 46 81 76 81H100"/>
+            </svg>
+            <div class="block barrel" id="barrel">
+              <div>index.mjs</div>
+              <span id="resolution"></span>
+            </div>
+            <svg class="link" viewBox="0 0 100 162" preserveAspectRatio="none" fill="none">
+              <path id="client-line" d="M0 81H100"/>
+            </svg>
+            <div class="block client" id="client">
+              <div>invoice.mjs</div>
+              <span id="call"></span>
+            </div>
+          </div>
+          <div class="code-line">
+            <span class="line-no">1</span>
+            <code id="import-line"></code>
+          </div>
+        </div>
+        <div id="details"></div>
+        <div id="repair" hidden>
+          <div>
+            <span id="patch-label">Suggested edit to index.mjs</span>
+            <code id="patch"></code>
+          </div>
+          <button type="button" id="toggle-fix" aria-pressed="false">Try the fix</button>
+        </div>
+      </section>
+    </div>
+    <section class="matrix panel" aria-labelledby="matrix-title">
+      <div class="section-head">
+        <h2 id="matrix-title">Checked combinations</h2>
+        <span id="tally"></span>
+      </div>
+      <div id="subsets"></div>
+      <p id="matrix-note" class="muted"></p>
+    </section>
+    <details class="panel coverage">
+      <summary id="coverage-title">Coverage</summary>
+      <div id="coverage"></div>
+    </details>
+    <section class="get-started" id="start" hidden>
+      <h2>Try it on your pull requests</h2>
+      <p>Replace the repository and PR numbers below. Requires Node.js 22.13+ and Git 2.43+.</p>
+      <div class="command"><code id="command">npx --yes github:jinseokim-a/mergecue#v0.1.0 github OWNER/REPO 12 34 --html report.html</code><button type="button" id="copy" aria-live="polite">Copy</button></div>
+      <p class="muted">The GitHub command downloads Git history. After installation you can also check local branches offline.</p>
+      <code class="offline">mergecue check --base main branch-a branch-b</code>
+    </section>
+  </main>
+  <footer class="wrap">
+    <p>MergeCue · Static import checks in merge order</p>
+    <button class="text-button" type="button" id="save">Download JSON ↓</button>
+  </footer>
+  <script type="application/json" id="payload">{{data}}</script>
+  <script>{{script}}</script>
+</body>
+</html>

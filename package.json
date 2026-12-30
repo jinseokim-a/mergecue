@@ -1,0 +1,48 @@
+{
+  "name": "mergecue",
+  "version": "0.1.0",
+  "description": "Find pull requests that merge cleanly and break JavaScript or TypeScript imports together.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "mergecue": "bin/mergecue.mjs"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "files": [
+    "bin",
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "demo": "node bin/mergecue.mjs demo",
+    "check": "node scripts/check.mjs",
+    "build:demo": "node scripts/site.mjs"
+  },
+  "keywords": [
+    "git",
+    "github-actions",
+    "pull-requests",
+    "merge-queue",
+    "esm",
+    "typescript",
+    "code-review"
+  ],
+  "dependencies": {
+    "@babel/parser": "7.29.21"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jinseokim-a/mergecue.git"
+  },
+  "homepage": "https://github.com/jinseokim-a/mergecue#readme",
+  "bugs": {
+    "url": "https://github.com/jinseokim-a/mergecue/issues"
+  },
+  "bundleDependencies": [
+    "@babel/parser"
+  ]
+}

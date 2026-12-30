@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Node ${{ matrix.node }} / ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        node: [22, 24, 26]
+        include:
+          - os: macos-latest
+            node: 24
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run check
+      - run: node scripts/site.mjs --check
+      - run: npm test
+      - name: Install the tarball offline and run from another directory
+        shell: bash
+        run: |
+          archive=$(npm pack --silent --ignore-scripts --pack-destination "$RUNNER_TEMP")
+          cd "$RUNNER_TEMP"
+          mkdir consumer
+          cd consumer
+          npm install --offline --ignore-scripts --no-audit --no-fund "../$archive"
+          node_modules/.bin/mergecue demo --html demo.html --format json > demo.json
+          node -e "const r = require('./demo.json'); if (!r.exhaustive || r.checks.length !== 8 || !r.findings[0].interaction) process.exit(1)"
+          node_modules/.bin/mergecue demo --fixed
+          test -s demo.html
+  action:
+    name: Verify composite action
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: node scripts/ci-fixture.mjs
+      - name: Confirm that a pair is clear
+        uses: ./
+        id: pair
+        with:
+          base: refs/mergecue/base
+          refs: refs/mergecue/pr/41 refs/mergecue/pr/42
+          strict: 'true'
+      - name: Confirm that three PRs trigger the gate
+        uses: ./
+        id: trio
+        continue-on-error: true
+        with:
+          base: refs/mergecue/base
+          refs: refs/mergecue/pr/41 refs/mergecue/pr/42 refs/mergecue/pr/43
+      - name: Assert results and downloadable reports
+        env:
+          PAIR: ${{ steps.pair.outputs.status }}
+          TRIO: ${{ steps.trio.outputs.status }}
+          OUTCOME: ${{ steps.trio.outcome }}
+          RESULT: ${{ steps.trio.outputs.report }}
+          HTML: ${{ steps.trio.outputs.html }}
+        run: |
+          test "$PAIR" = clear
+          test "$TRIO" = broken
+          test "$OUTCOME" = failure
+          test -s "$HTML"
+          node -e "const r = require(process.env.RESULT); if (!r.findings[0]?.interaction) process.exit(1)"

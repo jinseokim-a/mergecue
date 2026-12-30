@@ -1,0 +1,32 @@
+# Contributing to MergeCue
+
+A small reproducer helps most. If an import is classified incorrectly, show the base files, each branch's changes, the order you chose and what your runtime or bundler did. Replace private paths and code with a synthetic example.
+
+## Work locally
+
+Use Node.js 22.13+ and Git 2.43+ on Linux or macOS.
+
+```sh
+git clone https://github.com/jinseokim-a/mergecue.git
+cd mergecue
+npm ci --ignore-scripts
+npm run check
+npm test
+npm run demo
+```
+
+The test suite creates disposable Git repositories. GitHub adapter tests use local fixtures and synthetic credentials. Unit tests require no external service.
+
+- For resolver changes, add a case to `test/graph.test.mjs` and an example that looks similar but must stay clear or uncertain.
+- For isolation changes, exercise multiple occurrences, conflicts, and exhausted budgets in `test/rehearse.test.mjs`.
+- For Git changes, verify working files, index, refs, object contents and timestamps stay unchanged.
+- For report changes, run `npm run build:demo` and inspect `docs/index.html` offline at phone and desktop widths. Check all combinations and the fix switch. Keep the screenshot in sync.
+- For a new check, explain when it should abstain. Keep finding identity stable across unrelated line shifts.
+
+Send a focused pull request explaining the behavior and the checks you ran. Do not include real credentials, private repository reports or machine-specific paths.
+
+## Good first contributions
+
+- Add a failing and a passing fixture for a resolver edge case from your project.
+- Improve the explanation of an existing skip reason with an actionable example.
+- Extend a translation that you can test against the current commands.
