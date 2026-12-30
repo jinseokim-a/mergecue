@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'sha256-2IQjal0qCTfHf4mIqzHi/1jnErafeY4MmOUoL0pvaks='; style-src 'sha256-YcZWosYN8n4KbzkxhoPNW4zgio0Kdqy8VNbavhkJekc='; img-src data:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'sha256-cASd4NOqcIwu+lJAvbOLMi4MPsr4Xrav7nO9nHOzgZI='; style-src 'sha256-tBbAF69ZmljLGkPWdogBPw1v9EWsFKee7lqxDQ44mek='; img-src data:">
   <meta name="referrer" content="no-referrer">
   <meta name="description" content="Rehearse combinations of pull requests and isolate broken imports before merging.">
   <title>MergeCue · Import rehearsal</title>
@@ -14,6 +14,11 @@
   --ink: #142823;
   --muted: #576961;
   --rule: #dce2dc;
+  --control: #75867c;
+  --title: 24px;
+  --subhead: 19px;
+  --copy: 15px;
+  --label: 14px;
   --lime: #bdff83;
   --green: #166342;
   --red: #a53129;
@@ -47,14 +52,14 @@ code, .source, .block, #tally, #verdict, .ref, .sha, .combo, .line-no { font-fam
 .intro { padding: 35px 0 26px; }
 .source { font-weight: 600; letter-spacing: .01em; color: var(--green); font-size: 14px; overflow-wrap: anywhere; }
 h1 { margin: 7px 0 9px; font-size: clamp(34px, 4.2vw, 54px); line-height: 1.1; letter-spacing: -.037em; font-weight: 660; text-wrap: balance; }
-#explanation { color: #45584e; font-size: clamp(17px, 1.45vw, 18px); letter-spacing: -.015em; max-width: 78ch; overflow-wrap: anywhere; }
-h2 { font-size: 20px; font-weight: 650; letter-spacing: -.025em; line-height: 1.35; }
+#explanation { color: #45584e; font-size: clamp(17px, 1.45vw, 18px); letter-spacing: -.015em; max-width: 60ch; overflow-wrap: anywhere; }
+h2 { font-size: var(--title); font-weight: 650; letter-spacing: -.025em; line-height: 1.35; }
 .panel, .stage { border-radius: 16px; border: 1px solid var(--rule); }
 .panel { background: white; }
 .workspace { display: grid; grid-template-columns: minmax(295px, 32%) 1fr; gap: 18px; }
 .section-head, #repair, footer, .command { justify-content: space-between; gap: 12px; }
 .section-head { min-height: 28px; }
-.text-button { font-size: 13px; font-weight: 600; color: var(--green); border-radius: 3px; min-height: 32px; }
+.text-button { font-weight: 600; color: var(--green); border-radius: 3px; min-height: 32px; }
 .text-button:hover { text-decoration: underline; }
 .candidates { padding: 18px 22px 20px; display: flex; flex-direction: column; min-width: 0; }
 #queue { margin: 12px -5px 15px; max-height: 335px; overflow: auto; padding: 3px 5px; display: grid; gap: 9px; flex: 1; }
@@ -62,60 +67,80 @@ h2 { font-size: 20px; font-weight: 650; letter-spacing: -.025em; line-height: 1.
 .choice:has(:checked) { background: #f1f7ed; border-color: #bdd6b7; }
 .choice:hover { border-color: #638c72; }
 .choice-text { display: grid; min-width: 0; overflow-wrap: anywhere; }
-.ref { font-weight: 650; color: var(--green); font-size: 13px; }
+.ref { font-weight: 650; color: var(--green); }
 .change { font-size: 15px; line-height: 1.4; font-weight: 550; margin-top: 3px; letter-spacing: -.02em; }
-.sha { font-size: 13px; color: var(--muted); }
-.choice input { margin: 0 0 0 auto; appearance: none; border: 1px solid #86968d; background: #e0e5e0; height: 23px; width: 39px; flex: none; border-radius: 20px; cursor: pointer; padding: 3px; }
+.sha { color: var(--muted); }
+.choice input { margin: 0 0 0 auto; appearance: none; border: 1px solid #607167; background: #e0e5e0; height: 23px; width: 39px; flex: none; border-radius: 20px; cursor: pointer; padding: 3px; }
 .choice input::after { content: ''; background: #586b60; width: 15px; height: 15px; display: block; border-radius: 50%; }
 .choice input:checked { background: #255d46; border-color: #255d46; }
 .choice input:checked::after { background: var(--lime); transform: translateX(16px); }
 .muted { color: var(--muted); font-size: 14px; line-height: 1.5; }
 .stage { background: #162c27; color: #fff; padding: 20px 24px 22px; display: flex; flex-direction: column; min-width: 0; border-color: #162c27; }
-#verdict { display: inline-flex; gap: 8px; color: var(--lime); background: #274837; font-size: 12px; border-radius: 6px; font-weight: 550; padding: 5px 9px; }
+#verdict { display: inline-flex; gap: 8px; color: var(--lime); background: #274837; border-radius: 6px; font-weight: 550; padding: 5px 9px; }
 #stage[data-state=broken] #verdict, #stage[data-state=conflict] #verdict { color: #ffbab2; background: #4e3431; }
 #stage[data-state=unknown] #verdict, #stage[data-state=partial] #verdict { color: #ffde9e; background: #453c2d; }
 #diagram { flex: 1; display: flex; flex-direction: column; }
 .diagram { display: grid; flex: 1; grid-template-columns: 25% 13% 24% 13% 25%; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); align-items: center; min-height: 188px; margin: 10px -6px 8px; padding: 4px 12px; background: radial-gradient(#395047 .8px, transparent .9px) center / 14px 14px; }
-.block { background: #213e35; box-shadow: 0 0 0 4px #162c27; border: 1px solid #588369; position: relative; border-radius: 8px; text-align: center; font-weight: 550; font-size: 14px; padding: 9px 8px; }
-.block span { font-size: 12px; color: #beefb2; font-weight: 450; display: block; margin-top: 1px; }
+.block { background: #28523f; position: relative; border-radius: 8px; text-align: center; font-weight: 550; font-size: 14px; padding: 9px 8px; }
+.block span { color: #beefb2; font-weight: 450; display: block; margin-top: 1px; }
 .money, .date { grid-area: 1/1; }
 .date { grid-row: 2; }
 .join, .link { width: 100%; height: 100%; grid-area: 1/2/3/3; pointer-events: none; }
 .link { grid-column: 4; }
-.join path, .link path { stroke: #9bd484; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.diagram path { stroke: #9bd484; stroke-width: 2; vector-effect: non-scaling-stroke; }
 .barrel { grid-area: 1/3/3/4; }
 .client { grid-area: 1/5/3/6; }
-.block.warn { color: #fff; background: #4b3430; border-color: #ff9b88; }
+.block.warn { color: #fff; background: #603833; }
 .block.warn span { color: #ffbaac; }
 .diagram .warn-line { stroke: #ff9b88; }
 .diagram .quiet-line { stroke: #70867c; stroke-dasharray: 4 5; }
-.block.quiet { background: #1b302b; border-color: #62746d; border-style: dashed; color: #b6c8c0; }
+.block.quiet { background: #263e35; color: #b6c8c0; }
 .block.quiet span { color: #adc1b9; }
-.code-line { display: flex; gap: 14px; background: #0d201c; border-radius: 7px; padding: 11px 14px; color: #e8f3ee; font-size: 13px; overflow-wrap: anywhere; }
+.code-line { display: flex; gap: 14px; background: #0d201c; border-radius: 7px; padding: 11px 14px; color: #e8f3ee; overflow-wrap: anywhere; }
 .line-no { color: #93a49d; user-select: none; }
 #stage[data-state=broken] #import-line { color: #ffc4b9; }
 #repair { margin-top: 16px; gap: 16px; }
-#patch-label { display: block; color: #c1d1ca; font-size: 13px; }
-#patch { font-size: 13px; color: var(--lime); overflow-wrap: anywhere; }
+#patch-label { display: block; color: #c1d1ca; }
+#patch { color: var(--lime); overflow-wrap: anywhere; }
 #toggle-fix, #copy { font-weight: 670; font-size: 14px; border-radius: 8px; background: var(--lime); color: #142a22; padding: 10px 16px; min-height: 44px; flex: none; }
 #toggle-fix:hover, #copy:hover { background: #daffb2; }
 #toggle-fix[aria-pressed=true] { background: white; }
-#details { color: #e0eee7; font-size: 15px; overflow-wrap: anywhere; max-height: 400px; overflow: auto; }
+#details { color: #e0eee7; font-size: var(--copy); overflow-wrap: anywhere; max-height: 400px; overflow: auto; }
 #details article { padding: 16px 0; border-bottom: 1px solid #466054; }
 #details article:last-child { border: none; }
-#details h3 { font-size: 17px; color: white; margin: 0 0 4px; }
-#details p { margin: 6px 0; }
-#details code { color: var(--lime); font-size: 14px; }
+#details h3 { font-size: var(--subhead); color: white; margin: 0 0 4px; }
+#details p { margin: 6px 0; max-width: 60ch; }
+#details code { color: var(--lime); }
 #details .select-proof { color: var(--lime); text-decoration: underline; text-underline-offset: 4px; padding: 8px 0; text-align: left; }
 .matrix { padding: 17px 22px 16px; margin-top: 18px; }
-#tally { font-size: 13px; color: #3e534b; text-align: right; }
+#tally { color: #3e534b; text-align: right; }
 #subsets { display: grid; grid-template-columns: repeat(auto-fit, minmax(116px, 1fr)); gap: 8px; margin: 14px 0 12px; max-height: 340px; overflow: auto; padding: 4px; margin-left: -4px; margin-right: -4px; }
-.combo { font-weight: 550; font-size: 12px; border: 1px solid var(--rule); border-radius: 8px; padding: 10px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; line-height: 1.45; overflow-wrap: anywhere; min-width: 0; }
+.combo { font-weight: 550; font-size: var(--label); border: 1px solid var(--control); border-radius: 8px; padding: 10px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; line-height: 1.45; overflow-wrap: anywhere; min-width: 0; }
 .combo .state { color: var(--green); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; font-weight: 570; }
-.combo[data-state=broken], .combo[data-state=conflict] { background: #fff4f1; border-color: #ebbcaf; }
+.combo[data-state=broken], .combo[data-state=conflict] { background: #fff4f1; border-color: #b45649; }
 .combo[data-state=broken] .state, .combo[data-state=conflict] .state { color: var(--red); }
 .combo[data-state=partial] .state { color: #7b5317; }
-.combo[aria-pressed=true] { box-shadow: 0 0 0 1px var(--ink); border-color: var(--ink); }
+.combo[aria-pressed=true] {
+  box-shadow: 0 0 0 1px var(--ink);
+  border-color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 10%, var(--paper));
+}
+.combo[aria-pressed=true] .state::before {
+  content: '';
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 7px;
+  vertical-align: -1px;
+  border-radius: 50%;
+  color: var(--ink);
+  border: 1.5px solid currentColor;
+  background: radial-gradient(circle at center, currentColor 0 38%, transparent 40%);
+  box-sizing: border-box;
+}
+.combo:is([data-state=broken], [data-state=conflict])[aria-pressed=true] {
+  background: color-mix(in srgb, var(--red) 15%, var(--paper));
+}
 .combo:hover { border-color: #3e5a49; }
 .combo span { max-width: 100%; }
 .coverage { margin-top: 14px; padding: 12px 22px; font-size: 14px; color: #465c50; }
@@ -128,94 +153,36 @@ summary { font-weight: 550; padding: 4px 0; }
 .command code { font-size: 14px; user-select: all; }
 footer.wrap { margin-top: 24px; border-top: 1px solid var(--rule); padding: 16px 0 30px; color: var(--muted); font-size: 13px; }
 footer button { flex: none; }
-@media (max-width: 1100px) {
-  .wrap { width: calc(100% - 48px); }
-  .stage { padding: 18px; }
-  .block { font-size: 13px; }
-  .block span, #patch, .code-line { font-size: 12px; }
-  #subsets { grid-template-columns: repeat(auto-fit, minmax(106px, 1fr)); }
-  .candidates { padding: 16px; }
-  #repair { gap: 10px; }
-}
-@media (min-width: 801px) and (max-width: 975px) {
-  .diagram { grid-template-columns: 28% 9% 26% 9% 28%; padding: 0 4px; }
-  #repair { align-items: start; flex-wrap: wrap; }
-  .workspace { grid-template-columns: 270px 1fr; gap: 12px; }
-  .block, .block span { font-size: 11px; }
-  #subsets { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
-@media (max-width: 800px) {
-  .workspace { grid-template-columns: 1fr; gap: 14px; }
-  .wrap { width: calc(100% - 36px); }
-  .nav { min-height: 60px; }
-  .intro { padding: 24px 0 19px; }
-  #queue { gap: 7px; margin: 6px -4px 8px; padding: 3px 4px; }
-  .choice { padding: 11px; min-height: 49px; }
-  .choice-text { display: flex; gap: 10px; align-items: center; }
-  .change { margin: 0; font-size: 14px; }
-  .ref { font-size: 13px; }
-  .choice-text .sha { font-size: 12px; }
-  #subsets { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .matrix { padding: 14px 16px; }
-  .coverage { padding: 10px 16px; }
-  .diagram { min-height: 165px; }
-}
-@media (max-width: 560px) {
-  .wrap { width: calc(100% - 28px); }
-  .brand { font-size: 19px; gap: 7px; }
-  .brand svg { width: 28px; }
-  .nav-label { display: none; }
-  .repo-link { font-size: 13px; gap: 4px; }
-  .choice { gap: 5px; padding: 10px; }
-  .stage { padding: 16px 12px; }
-  .diagram { margin: 6px 0; padding: 0; grid-template-columns: 30% 6% 28% 6% 30%; min-height: 156px; }
-  .block { font-size: clamp(10px, 2.9vw, 13px); box-shadow: 0 0 0 1px #162c27; }
-  .block span { font-size: clamp(10px, 2.7vw, 12px); }
-  #repair { flex-direction: column; align-items: stretch; margin-top: 12px; gap: 10px; }
-  #toggle-fix { width: 100%; }
-  #verdict { font-size: 12px; padding: 6px 9px; }
-  .code-line { font-size: 11px; gap: 6px; padding: 9px 7px; }
-  .matrix .section-head { align-items: start; flex-direction: column; gap: 4px; }
-  #subsets { gap: 5px; margin-top: 7px; }
-  .combo { font-size: 11px; padding: 8px 2px; }
-  .command { flex-direction: column; align-items: stretch; gap: 10px; }
-  footer.wrap { flex-wrap: wrap; }
-}
-@media (max-width: 390px) {
-  #subsets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .candidates { padding: 12px; }
-  .choice-text { gap: 6px; }
-  .change { font-size: 13px; }
-  .block, .block span { overflow-wrap: anywhere; font-size: 10px; }
-}
-@media (forced-colors: active) {
-  .choice input { appearance: auto; }
-  .choice input::after { display: none; }
-  .combo[aria-pressed=true] { outline: 2px solid Highlight; }
-}
-/* Keep filenames and long ref names readable in narrow and zoomed reports. */
+/* Standard interactions, readable ref labels and grouped switch targets. */
 :root { overflow-wrap: anywhere; scrollbar-color: #65786d var(--paper); caret-color: var(--green); }
-::selection { color: #142823; background: #bdff83; }
+::selection { background: #d1f8b6; color: #142823; }
 a { text-underline-offset: 4px; }
 .nav > *, .choice-text > *, #repair > *, .command > *, .section-head > *, .block, .diagram > *, footer > * { min-width: 0; }
 #tally, .combo { font-variant-numeric: tabular-nums; }
 #toggle-fix, #copy, footer button { flex-shrink: 1; min-width: min(112px, 100%); max-width: 100%; }
-#copy { background: #e5f0e8; min-width: min(88px, 100%); }
+#copy { background: #e5f0e8; min-width: min(144px, 100%); flex-shrink: 0; }
 .repo-link, .text-button, summary, .select-proof { min-height: 44px; }
 summary { align-content: center; }
+summary:hover, summary:focus-visible { color: var(--green); text-decoration: underline; text-underline-offset: 4px; }
+summary:active { background: color-mix(in srgb, var(--green) 14%, transparent); }
 footer.wrap { gap: 8px; }
 footer.wrap p { flex: 1 1 55%; }
 #start p { max-width: 72ch; }
-.offline { display: block; margin-top: 8px; color: var(--green); font-size: 14px; }
+.offline { display: block; margin-top: 8px; color: var(--green); font-size: var(--label); }
 .choice input::after { transition: transform 160ms ease-out; }
 .choice:hover, .combo:hover { transition: border-color 140ms ease-out; }
-button:active { filter: brightness(.92); }
+button:active, a:active, .choice:active { filter: brightness(.92); }
+.choice:focus-within { outline: 2px solid #3285e4; outline-offset: -2px; }
 .choice input:focus-visible { outline-offset: 3px; }
-.combo[aria-pressed=true] .state { text-decoration: underline; text-underline-offset: 3px; }
+.combo[aria-pressed=true] .state { font-weight: 700; }
+.vertical { display: none; }
+#tally, #verdict, .ref, .sha, .text-button, .code-line, #patch-label, #patch, #details code, .block span { font-size: var(--label); }
+.stage .section-head { flex-wrap: wrap; }
 @media (prefers-color-scheme: dark) {
   :root {
     --paper: #0f1d1a; --ink: #edf7f1; --muted: #b8ccc1; --rule: #39554b;
-    --green: #a6e7aa; --red: #ffb2a4; scrollbar-color: #92aa9d var(--paper);
+    --green: #a6e7aa; --red: #ffb2a4; --control: #819e8d;
+    scrollbar-color: #92aa9d var(--paper);
   }
   .mast { background: #11231f; border-bottom: 1px solid var(--rule); }
   .panel { background: #192c26; }
@@ -224,34 +191,89 @@ button:active { filter: brightness(.92); }
   .choice input:checked { border-color: #83ac88; }
   .choice:hover, .combo:hover { border-color: #a8dcae; }
   #explanation, .get-started p, #tally, .coverage { color: #c1d5cc; }
-  .combo[data-state=broken], .combo[data-state=conflict] { background: #4b302e; border-color: #95584f; }
+  .combo[data-state=broken], .combo[data-state=conflict] { background: #4b302e; border-color: #d38375; }
   .combo[data-state=partial] .state { color: #ffdb8f; }
   .combo[aria-pressed=true] { border-color: var(--ink); }
   .command { border: 1px solid var(--rule); }
 }
-@media (max-width: 800px) {
-  #queue { margin-top: 3px; gap: 8px; }
-  .choice-text .change { font-size: 15px; }
-  .muted, .get-started p, .text-button, .repo-link { font-size: 15px; }
-  .intro { padding: 20px 0; }
-  .change { text-wrap: pretty; }
-  .section-head { gap: 8px; }
-  .choice-text .ref { flex: none; max-width: 50%; }
-  .combo { padding: 9px 3px; }
+@media (max-width: 1100px) {
+  .wrap { width: calc(100% - 48px); }
+  .stage { padding: 18px; }
+  #subsets { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .candidates { padding: 16px; }
+  #repair { gap: 10px; }
 }
-@media (max-width: 560px) {
-  .diagram { grid-template-rows: 1fr 1fr; }
-  .block { padding: 8px; }
+@media (min-width: 801px) and (max-width: 975px) {
+  .diagram { grid-template-columns: 28% 9% 26% 9% 28%; padding: 0 4px; }
+  #repair { align-items: start; flex-wrap: wrap; }
+  .workspace { grid-template-columns: 270px 1fr; gap: 12px; }
+}
+@media (max-width: 800px) {
+  :root { --title: 28px; --subhead: 22px; --copy: 17px; --label: 15px; }
+  .workspace { grid-template-columns: 1fr; gap: 14px; }
+  .wrap { width: calc(100% - 36px); }
+  .nav { min-height: 60px; }
+  .intro { padding: 20px 0; }
+  h1 { font-size: 36px; }
+  #queue { margin: 3px -4px 8px; gap: 8px; padding: 3px 4px; }
+  .choice { padding: 11px; min-height: 49px; }
+  .choice-text { display: flex; gap: 10px; align-items: center; }
+  .choice-text .ref { flex: none; max-width: 50%; }
+  .change { margin: 0; font-size: var(--copy); text-wrap: pretty; }
+  .muted, .repo-link, .source, summary, footer.wrap { font-size: var(--label); }
+  .get-started p, #coverage, .block, #toggle-fix, #copy { font-size: var(--copy); }
+  .command code { font-size: var(--label); }
+  .section-head { gap: 8px; }
+  .combo { padding: 9px 3px; }
+  .matrix { padding: 14px 16px; }
+  .coverage { padding: 10px 16px; }
+  .diagram { min-height: 178px; }
+}
+@media (max-width: 640px) {
+  .wrap { width: calc(100% - 28px); }
+  .brand { font-size: 19px; gap: 7px; }
+  .brand svg { width: 28px; }
+  .nav-label { display: none; }
+  .repo-link { gap: 4px; }
   .intro { padding: 16px 0 18px; }
-  #subsets { gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .combo { font-size: 13px; gap: 7px; flex-direction: row; flex-wrap: wrap; min-height: 46px; }
-  .combo .state { font-size: 13px; }
-  #stage-title, #queue-title { font-size: 19px; }
+  .candidates { padding: 12px; }
+  .choice { gap: 5px; padding: 10px; }
   .choice-text { gap: 7px; }
-  footer.wrap { padding-bottom: max(22px, env(safe-area-inset-bottom)); }
+  .stage { padding: 16px 12px; }
+  .stage .section-head { order: -2; }
+  #repair { order: -1; flex-direction: column; align-items: stretch; margin: 12px 0 8px; gap: 10px; }
+  #toggle-fix { width: 100%; }
+  #verdict { padding: 6px 9px; }
+  .diagram { margin: 8px 0; padding: 8px 0; grid-template-columns: 48% 4% 48%; grid-template-rows: auto 28px auto 24px auto; }
+  .block { font-size: var(--label); }
+  .join, .link { display: none; }
+  .vertical { display: block; width: 100%; height: 100%; grid-area: 2/1/3/4; }
+  .vertical.last { grid-row: 4; }
+  .date { grid-area: 1/3; }
+  .barrel, .client { justify-self: center; width: 58%; grid-area: 3/1/4/4; }
+  .client { grid-row: 5; }
+  .code-line { gap: 8px; padding: 10px; }
+  .matrix .section-head { align-items: start; flex-direction: column; gap: 4px; }
+  #subsets { margin-top: 7px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .combo { gap: 4px; flex-wrap: wrap; min-height: 46px; }
+  .command { flex-direction: column; align-items: stretch; gap: 10px; }
+  footer.wrap { flex-wrap: wrap; padding-bottom: max(22px, env(safe-area-inset-bottom)); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .choice input::after { transition: none; }
+  .choice input { position: relative; transition: background-color 130ms ease-out; }
+  .choice input::before, .choice input::after {
+    content: ''; display: block; width: 15px; height: 15px; border-radius: 50%;
+    position: absolute; top: 3px; transition: opacity 130ms ease-out;
+  }
+  .choice input::before { left: 3px; background: #586b60; opacity: 1; }
+  .choice input::after, .choice input:checked::after { right: 3px; transform: none; opacity: 0; }
+  .choice input:checked::before { opacity: 0; }
+  .choice input:checked::after { opacity: 1; }
+}
+@media (forced-colors: active) {
+  .choice input { appearance: auto; }
+  .choice input::before, .choice input::after { display: none; }
+  .combo[aria-pressed=true] { outline: 2px solid Highlight; }
 }
 </style>
 </head>
@@ -295,7 +317,7 @@ button:active { filter: brightness(.92); }
           <span id="verdict"></span>
         </div>
         <div id="diagram" hidden>
-          <div class="diagram" aria-hidden="true">
+          <div id="trace" class="diagram" role="img" aria-label="Import paths">
             <div class="block money">
               <div>money.mjs</div>
               <span>format</span>
@@ -308,12 +330,19 @@ button:active { filter: brightness(.92); }
               <path id="money-line" d="M0 35H21C54 35 46 81 76 81H100"/>
               <path id="date-line" d="M0 127H21C54 127 46 81 76 81H100"/>
             </svg>
+            <svg class="vertical" viewBox="0 0 100 28" preserveAspectRatio="none" fill="none">
+              <path id="vertical-money" d="M24 0V5Q24 14 32 14H50V28"/>
+              <path id="vertical-date" d="M76 0V5Q76 14 68 14H50V28"/>
+            </svg>
             <div class="block barrel" id="barrel">
               <div>index.mjs</div>
               <span id="resolution"></span>
             </div>
             <svg class="link" viewBox="0 0 100 162" preserveAspectRatio="none" fill="none">
               <path id="client-line" d="M0 81H100"/>
+            </svg>
+            <svg class="vertical last" viewBox="0 0 100 24" preserveAspectRatio="none" fill="none">
+              <path id="vertical-client" d="M50 0V24"/>
             </svg>
             <div class="block client" id="client">
               <div>invoice.mjs</div>
@@ -325,7 +354,7 @@ button:active { filter: brightness(.92); }
             <code id="import-line"></code>
           </div>
         </div>
-        <div id="details"></div>
+        <div id="details" role="region" aria-label="Import diagnostics"></div>
         <div id="repair" hidden>
           <div>
             <span id="patch-label">Suggested edit to index.mjs</span>
@@ -340,12 +369,12 @@ button:active { filter: brightness(.92); }
         <h2 id="matrix-title">Checked combinations</h2>
         <span id="tally"></span>
       </div>
-      <div id="subsets"></div>
+      <div id="subsets" role="group" aria-label="Select a checked combination"></div>
       <p id="matrix-note" class="muted"></p>
     </section>
     <details class="panel coverage">
       <summary id="coverage-title">Coverage</summary>
-      <div id="coverage"></div>
+      <div id="coverage" role="region" aria-label="Coverage details"></div>
     </details>
     <section class="get-started" id="start" hidden>
       <h2>Try it on your pull requests</h2>
@@ -394,7 +423,7 @@ function setSelection(refs) {
 
 function setupQueue() {
   byId('mode').textContent = demo ? 'Interactive demo' : 'Import rehearsal';
-  byId('queue-title').textContent = demo || repository ? 'Pull requests' : 'Git revisions';
+  byId('queue-title').textContent = demo || current.repository ? 'Pull requests' : 'Git revisions';
   byId('tip').textContent = demo ? 'Turn off any PR to test the pair.'
     : 'Select revisions to inspect a saved combination. Merge order stays fixed.';
   byId('source').textContent = demo ? 'billing / main' :
@@ -430,6 +459,7 @@ function setupQueue() {
 }
 
 function populateChecks() {
+  populateCoverage();
   const container = byId('subsets');
   combinations.clear();
   container.replaceChildren();
@@ -450,7 +480,7 @@ function populateChecks() {
   }
   byId('tally').textContent = [...counts].map(([state, n]) => `${n} ${state}`).join('  ·  ');
   byId('matrix-note').textContent = current.exhaustive
-    ? 'Every subset was checked in queue order. Select a result to replay it.'
+    ? 'All subsets were checked in order. Select a result to replay it.'
     : 'Only saved combinations are shown. Untested selections have no verdict.';
 }
 
@@ -472,6 +502,13 @@ function showDemo(check, refs) {
     : choseMoney ? 'The explicit export in index.mjs selects the currency formatter from money.mjs.'
     : !addsDate ? 'Only the money helpers are re-exported. Select #41 to include the date helpers.'
     : 'The date module has no “format” export yet. Select #42 to add one.';
+  const providers = both
+    ? 'Both money.mjs and date.mjs supply format to index.mjs.'
+    : choseMoney ? 'index.mjs explicitly exports format from money.mjs.'
+    : 'Only money.mjs supplies format to index.mjs.';
+  const consumer = !imports ? 'The invoice module is absent.' : broken
+    ? 'The format import in invoice.mjs is ambiguous.' : 'invoice.mjs imports the currency formatter.';
+  byId('trace').setAttribute('aria-label', providers + ' ' + consumer);
   byId('date-export').textContent = addsFormat ? 'format' : 'now';
   byId('resolution').textContent = both ? '2 providers' : choseMoney ? 'explicit' : '1 provider';
   byId('call').textContent = !imports ? 'absent' : broken ? 'ambiguous' : 'format';
@@ -479,9 +516,9 @@ function showDemo(check, refs) {
   byId('client').classList.toggle('quiet', !imports);
   byId('barrel').classList.toggle('warn', broken);
   byId('client').classList.toggle('warn', broken);
-  byId('date-line').classList.toggle('quiet-line', !both);
-  byId('client-line').classList.toggle('quiet-line', !imports);
-  for (const id of ['client-line', 'money-line', 'date-line']) byId(id).classList.toggle('warn-line', broken);
+  for (const id of ['date-line', 'vertical-date']) byId(id).classList.toggle('quiet-line', !both);
+  for (const id of ['client-line', 'vertical-client']) byId(id).classList.toggle('quiet-line', !imports);
+  for (const line of byId('trace').querySelectorAll('path')) line.classList.toggle('warn-line', broken);
   byId('import-line').textContent = imports ? "import { format } from './index.mjs';" : '// No invoice module in this selection';
   byId('patch-label').textContent = showingFix
     ? addsDate ? 'Applied to index.mjs in this demo' : 'Fix enabled for #41, currently excluded'
@@ -494,6 +531,7 @@ function showDemo(check, refs) {
 
 function showReport(check, refs, state) {
   const target = byId('details');
+  target.scrollTop = 0;
   target.replaceChildren();
   byId('stage-title').textContent = 'Selected result';
   const headlines = {
@@ -559,6 +597,9 @@ function update() {
   }[state];
   if (demo) showDemo(check, refs);
   else showReport(check, refs, state);
+}
+
+function populateCoverage() {
   const coverage = byId('coverage');
   const skipped = current.skipped;
   const baseIssues = current.baseline.issues;
@@ -590,7 +631,7 @@ byId('copy').addEventListener('click', async () => {
     range.selectNodeContents(byId('command'));
     window.getSelection().removeAllRanges();
     window.getSelection().addRange(range);
-    byId('copy').textContent = 'Select & copy';
+    byId('copy').textContent = 'Copy manually';
   }
 });
 setupQueue();

@@ -50,7 +50,7 @@
           <span id="verdict"></span>
         </div>
         <div id="diagram" hidden>
-          <div class="diagram" aria-hidden="true">
+          <div id="trace" class="diagram" role="img" aria-label="Import paths">
             <div class="block money">
               <div>money.mjs</div>
               <span>format</span>
@@ -63,12 +63,19 @@
               <path id="money-line" d="M0 35H21C54 35 46 81 76 81H100"/>
               <path id="date-line" d="M0 127H21C54 127 46 81 76 81H100"/>
             </svg>
+            <svg class="vertical" viewBox="0 0 100 28" preserveAspectRatio="none" fill="none">
+              <path id="vertical-money" d="M24 0V5Q24 14 32 14H50V28"/>
+              <path id="vertical-date" d="M76 0V5Q76 14 68 14H50V28"/>
+            </svg>
             <div class="block barrel" id="barrel">
               <div>index.mjs</div>
               <span id="resolution"></span>
             </div>
             <svg class="link" viewBox="0 0 100 162" preserveAspectRatio="none" fill="none">
               <path id="client-line" d="M0 81H100"/>
+            </svg>
+            <svg class="vertical last" viewBox="0 0 100 24" preserveAspectRatio="none" fill="none">
+              <path id="vertical-client" d="M50 0V24"/>
             </svg>
             <div class="block client" id="client">
               <div>invoice.mjs</div>
@@ -80,7 +87,7 @@
             <code id="import-line"></code>
           </div>
         </div>
-        <div id="details"></div>
+        <div id="details" role="region" aria-label="Import diagnostics"></div>
         <div id="repair" hidden>
           <div>
             <span id="patch-label">Suggested edit to index.mjs</span>
@@ -95,12 +102,12 @@
         <h2 id="matrix-title">Checked combinations</h2>
         <span id="tally"></span>
       </div>
-      <div id="subsets"></div>
+      <div id="subsets" role="group" aria-label="Select a checked combination"></div>
       <p id="matrix-note" class="muted"></p>
     </section>
     <details class="panel coverage">
       <summary id="coverage-title">Coverage</summary>
-      <div id="coverage"></div>
+      <div id="coverage" role="region" aria-label="Coverage details"></div>
     </details>
     <section class="get-started" id="start" hidden>
       <h2>Try it on your pull requests</h2>

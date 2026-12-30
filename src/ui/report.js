@@ -32,7 +32,7 @@ function setSelection(refs) {
 
 function setupQueue() {
   byId('mode').textContent = demo ? 'Interactive demo' : 'Import rehearsal';
-  byId('queue-title').textContent = demo || repository ? 'Pull requests' : 'Git revisions';
+  byId('queue-title').textContent = demo || current.repository ? 'Pull requests' : 'Git revisions';
   byId('tip').textContent = demo ? 'Turn off any PR to test the pair.'
     : 'Select revisions to inspect a saved combination. Merge order stays fixed.';
   byId('source').textContent = demo ? 'billing / main' :
@@ -68,6 +68,7 @@ function setupQueue() {
 }
 
 function populateChecks() {
+  populateCoverage();
   const container = byId('subsets');
   combinations.clear();
   container.replaceChildren();
@@ -88,7 +89,7 @@ function populateChecks() {
   }
   byId('tally').textContent = [...counts].map(([state, n]) => `${n} ${state}`).join('  ·  ');
   byId('matrix-note').textContent = current.exhaustive
-    ? 'Every subset was checked in queue order. Select a result to replay it.'
+    ? 'All subsets were checked in order. Select a result to replay it.'
     : 'Only saved combinations are shown. Untested selections have no verdict.';
 }
 
@@ -110,6 +111,13 @@ function showDemo(check, refs) {
     : choseMoney ? 'The explicit export in index.mjs selects the currency formatter from money.mjs.'
     : !addsDate ? 'Only the money helpers are re-exported. Select #41 to include the date helpers.'
     : 'The date module has no “format” export yet. Select #42 to add one.';
+  const providers = both
+    ? 'Both money.mjs and date.mjs supply format to index.mjs.'
+    : choseMoney ? 'index.mjs explicitly exports format from money.mjs.'
+    : 'Only money.mjs supplies format to index.mjs.';
+  const consumer = !imports ? 'The invoice module is absent.' : broken
+    ? 'The format import in invoice.mjs is ambiguous.' : 'invoice.mjs imports the currency formatter.';
+  byId('trace').setAttribute('aria-label', providers + ' ' + consumer);
   byId('date-export').textContent = addsFormat ? 'format' : 'now';
   byId('resolution').textContent = both ? '2 providers' : choseMoney ? 'explicit' : '1 provider';
   byId('call').textContent = !imports ? 'absent' : broken ? 'ambiguous' : 'format';
@@ -117,9 +125,9 @@ function showDemo(check, refs) {
   byId('client').classList.toggle('quiet', !imports);
   byId('barrel').classList.toggle('warn', broken);
   byId('client').classList.toggle('warn', broken);
-  byId('date-line').classList.toggle('quiet-line', !both);
-  byId('client-line').classList.toggle('quiet-line', !imports);
-  for (const id of ['client-line', 'money-line', 'date-line']) byId(id).classList.toggle('warn-line', broken);
+  for (const id of ['date-line', 'vertical-date']) byId(id).classList.toggle('quiet-line', !both);
+  for (const id of ['client-line', 'vertical-client']) byId(id).classList.toggle('quiet-line', !imports);
+  for (const line of byId('trace').querySelectorAll('path')) line.classList.toggle('warn-line', broken);
   byId('import-line').textContent = imports ? "import { format } from './index.mjs';" : '// No invoice module in this selection';
   byId('patch-label').textContent = showingFix
     ? addsDate ? 'Applied to index.mjs in this demo' : 'Fix enabled for #41, currently excluded'
@@ -132,6 +140,7 @@ function showDemo(check, refs) {
 
 function showReport(check, refs, state) {
   const target = byId('details');
+  target.scrollTop = 0;
   target.replaceChildren();
   byId('stage-title').textContent = 'Selected result';
   const headlines = {
@@ -197,6 +206,9 @@ function update() {
   }[state];
   if (demo) showDemo(check, refs);
   else showReport(check, refs, state);
+}
+
+function populateCoverage() {
   const coverage = byId('coverage');
   const skipped = current.skipped;
   const baseIssues = current.baseline.issues;
@@ -228,7 +240,7 @@ byId('copy').addEventListener('click', async () => {
     range.selectNodeContents(byId('command'));
     window.getSelection().removeAllRanges();
     window.getSelection().addRange(range);
-    byId('copy').textContent = 'Select & copy';
+    byId('copy').textContent = 'Copy manually';
   }
 });
 setupQueue();
