@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'; script-src 'sha256-KssFP7HmnbmdQao2BN7v5iPBIA07wOMH6NcQs2p4y4Y='; style-src 'sha256-eSlV3s25zG/F9YBk2sf9meh+484IAQXSDXVuVZupy1g='; img-src data:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'; script-src 'sha256-+TU7JRgg9FAtq5rOOPS1BAcs2mKknCgbyxX8eEBLBII='; style-src 'sha256-OHEiCWlqkT0C9YKnFUHptlL6A+hFo79DHiwcVP5Uef0='; img-src data:">
   <meta name="referrer" content="no-referrer">
   <title>MergeCue · Incident history</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='9' fill='%23152824'/%3E%3Cpath d='M9 8v5q0 5 5 5h8q5 0 5 5v5M9 28v-5q0-5 5-5h8q5 0 5-5V8' stroke='%23c2fb72' stroke-width='4' fill='none'/%3E%3C/svg%3E">
@@ -347,6 +347,7 @@ button:active, a:active, .choice:active { filter: brightness(.92); }
 #connection[data-offline=true] { color: var(--red); }
 #next {
   background: var(--lime); border: 1px solid #537347; padding: 12px 22px;
+  width: 230px; max-width: 100%; flex: none;
   border-radius: 10px; font-weight: 650; min-height: 48px; color: #142823;
 }
 #next:hover { background: #d5ffb6; }
@@ -369,8 +370,11 @@ button:active, a:active, .choice:active { filter: brightness(.92); }
 .ops-columns { display: grid; grid-template-columns: 1.32fr 1fr; gap: 18px; }
 .ops-columns > * { min-width: 0; }
 .signal, .candidate, .response, .activity { padding: 22px 24px; }
-.signal { background: #162c27; color: #fff; border-radius: 16px; display: flex; flex-direction: column; }
-#check-count { color: #cae2dc; }
+.signal { background: #162c27; color: #fff; border-radius: 16px; display: grid; }
+/* Both replay views size the same cell, including when a code line wraps. */
+#health-view, #patch-preview { grid-area: 1 / 1; min-width: 0; display: flex; flex-direction: column; }
+.signal > [inert] { visibility: hidden; }
+#check-count { color: #cae2dc; min-width: 10ch; text-align: right; }
 #signal-meta { margin-top: 9px; color: #c3f296; min-height: 28px; }
 .signal[data-failing=true] #signal-meta { color: #ffb6a6; }
 #chart { margin: 10px 0 8px; flex: 1; width: 100%; min-height: 130px; max-height: 210px; }
@@ -393,10 +397,10 @@ button:active, a:active, .choice:active { filter: brightness(.92); }
 #repair-status { color: var(--green); }
 #repair-status[data-failed=true] { color: var(--red); }
 .response, .activity, .readings { margin-top: 18px; }
-#patch-preview { margin: auto 0; padding-top: 14px; font-size: var(--copy); }
-#patch-preview > code, #patch-preview p { color: #d8e9df; }
+#patch-content { margin: auto 0; padding-top: 14px; font-size: var(--copy); }
+#patch-content > code, #patch-preview p { color: #d8e9df; }
 #patch-preview p { margin-top: 13px; max-width: 56ch; }
-#patch-preview > code { font-size: var(--label); }
+#patch-content > code { font-size: var(--label); }
 .response .section-head, .activity .section-head { flex-wrap: wrap; }
 #repairs article + article { border-top: 1px solid var(--rule); margin-top: 16px; padding-top: 12px; }
 #patch-preview .diff { background: #10251e; padding: 14px 16px; border-radius: 10px; margin-top: 14px; }
@@ -415,6 +419,7 @@ button:active, a:active, .choice:active { filter: brightness(.92); }
 .readings[open] { padding-bottom: 20px; }
 .incident-page p, .incident-page span, .incident-page button, .incident-page code { overflow-wrap: anywhere; }
 @media (max-width: 900px) {
+  #next { width: 100%; }
   .ops-columns { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .signal, .candidate, .response, .activity { padding: 18px; }
   #chapters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -422,7 +427,7 @@ button:active, a:active, .choice:active { filter: brightness(.92); }
   .ops-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 }
 @media (max-width: 640px) {
-  #next { width: 100%; }
+  .status-row:has(#next:not([hidden])) #explanation { min-block-size: 2lh; }
   .scope-row { gap: 6px 14px; }
   .status-row { gap: 14px; }
   .source { max-width: 100%; }
@@ -437,6 +442,9 @@ button:active, a:active, .choice:active { filter: brightness(.92); }
   .readings { padding: 8px 16px; }
   .ops-row time { line-height: 1.4; }
   .response, .activity, .readings { margin-top: 14px; }
+}
+@media (max-width: 390px) {
+  .status-row h1 { font-size: clamp(30px, 9.2vw, 36px); }
 }
 @media (forced-colors: active) {
   #chapters button[aria-pressed=true] { outline: 2px solid Highlight; }
@@ -479,15 +487,20 @@ button:active, a:active, .choice:active { filter: brightness(.92); }
     </div>
     <div class="ops-columns">
       <section class="signal" aria-labelledby="signal-title">
-        <div class="section-head">
-          <h2 id="signal-title">Health checks</h2>
-          <span id="check-count"></span>
+        <div id="health-view">
+          <div class="section-head">
+            <h2 id="signal-title">Health checks</h2>
+            <span id="check-count"></span>
+          </div>
+          <div id="signal-meta"></div>
+          <svg id="chart" viewBox="0 0 600 144" role="img" aria-label="No readings" preserveAspectRatio="none"></svg>
+          <div id="axis" class="scope-row"></div>
+          <div class="legend" id="legend"><span>✓ Healthy</span><span>× Failed</span><span>Height = latency</span></div>
         </div>
-        <div id="signal-meta"></div>
-        <div id="patch-preview" hidden></div>
-        <svg id="chart" viewBox="0 0 600 144" role="img" aria-label="No readings" preserveAspectRatio="none"></svg>
-        <div id="axis" class="scope-row"></div>
-        <div class="legend" id="legend"><span>✓ Healthy</span><span>× Failed</span><span>Height = latency</span></div>
+        <div id="patch-preview" hidden>
+          <h2 id="patch-title">Verified import edit</h2>
+          <div id="patch-content"></div>
+        </div>
       </section>
       <section class="panel candidate" aria-labelledby="match-title">
         <h2 id="match-title">Deployment evidence</h2>
@@ -531,6 +544,12 @@ let state = replay ? replay.frames[frame].state : saved;
 const title = { unknown: 'Waiting for checks', healthy: 'Service healthy', degraded: 'Health check failed',
   incident: 'Incident open', recovering: 'Recovery in progress' };
 const stageActions = ['See the incident', 'Inspect the fix', 'Check recovery', 'Replay from start'];
+const replayCaptions = [
+  'The service is responding normally.',
+  'Three failed checks identify version v1.4.1.',
+  'The import passes. Recovery is unconfirmed.',
+  'Two healthy checks confirmed recovery.',
+];
 const repairNames = { pending: 'Verifying', applied: 'Local branch created', verified: 'Patch verified', failed: 'Verification stopped' };
 const timestamp = ms => new Date(ms).toISOString().replace('T', ' ').slice(0, 19);
 const time = ms => timestamp(ms).slice(11);
@@ -565,15 +584,10 @@ function health() {
   const failures = samples.filter(s => !s.ok).length;
   const recovered = status === 'healthy' && state.incidents.length;
   const inspectingFix = Boolean(replay && frame === 2);
-  el('signal-title').textContent = inspectingFix ? 'Verified import edit' : 'Health checks';
-  el('patch-preview').hidden = !inspectingFix;
-  for (const id of ['check-count', 'signal-meta', 'axis', 'legend']) el(id).hidden = inspectingFix;
-  if (inspectingFix) {
-    const diff = node('div', undefined, 'diff');
-    diff.append(node('code', '− ' + replay.edit.before), node('code', '+ ' + replay.edit.after));
-    el('patch-preview').replaceChildren(node('code', state.repairs[0].file), diff,
-      node('p', 'The alias keeps the original name used by the invoice.'));
-  } else el('patch-preview').replaceChildren();
+  el('health-view').inert = inspectingFix;
+  el('patch-preview').inert = !inspectingFix;
+  const signal = document.querySelector('.signal');
+  signal.setAttribute('aria-labelledby', inspectingFix ? 'patch-title' : 'signal-title');
   el('headline').textContent = inspectingFix ? 'Patch verified' : recovered ? 'Service recovered' : title[status];
   const subtitle = {
     unknown: 'Start a watch to collect health checks for this service.',
@@ -583,18 +597,16 @@ function health() {
     incident: 'Consecutive checks failed. Review the deployment match and verification status below.',
     recovering: 'The service responded successfully. More consecutive passes are required to close the incident.',
   };
-  el('explanation').textContent = inspectingFix
-    ? 'The import check passes. The incident stays open until the service responds successfully.'
-    : subtitle[status];
+  el('explanation').textContent = replay ? replayCaptions[frame] : subtitle[status];
   el('check-count').textContent = samples.length + (samples.length === 1 ? ' sample' : ' samples');
   el('signal-meta').replaceChildren(node('span', last
     ? (last.status ? 'HTTP ' + last.status : last.error === 'network' ? 'Network error' : 'Timed out') + ' · ' + last.latencyMs + ' ms'
     : 'No samples'), node('span', failures + ' failed'));
-  document.querySelector('.signal').dataset.failing = String(last && !last.ok);
+  signal.dataset.failing = String(last && !last.ok);
   el('axis').replaceChildren(...(last ? [node('span', time(samples[0].at)), node('span', time(last.at))] : []));
   const chart = el('chart');
   chart.replaceChildren();
-  chart.toggleAttribute('hidden', !last || inspectingFix);
+  chart.toggleAttribute('hidden', !last);
   chart.setAttribute('aria-label', `${samples.length} recent health checks in order. ${failures} failed. See individual checks for exact readings.`);
   const add = (type, attrs) => {
     const child = document.createElementNS('http://www.w3.org/2000/svg', type);
@@ -641,15 +653,20 @@ function inspectIncident() {
   } else detail.append(node('p', 'No incidents recorded.'));
   const evidence = el('evidence');
   evidence.replaceChildren();
-  if (deployment) {
-    const caption = match.kind === 'version' ? 'Version match' : 'Timing only';
+  const last = state.samples.at(-1);
+  const latest = state.deployments.at(-1);
+  const baseline = !incident && state.status === 'healthy' && latest && latest.at <= last.at &&
+    (last.version === latest.version || last.version === latest.sha);
+  const release = baseline ? latest : deployment;
+  if (release) {
+    const caption = baseline ? 'Last release' : match.kind === 'version' ? 'Version match' : 'Timing only';
     const table = node('dl');
     table.append(field('Environment', state.environment),
-      field('Probe version', incident.version ?? 'Unavailable'),
-      field('Commit', deployment.sha.slice(0, 12)),
-      field('Before failure', elapsed(match.ageMs)));
-    evidence.append(node('p', deployment.version, 'key-value'), node('p', caption + ' · ' + timestamp(deployment.at)), table);
-    if (match.kind === 'recent') evidence.append(node('p', 'Timing alone cannot authorize a repair.'));
+      field('Probe version', baseline ? last.version : incident.version ?? 'Unavailable'),
+      field('Commit', release.sha.slice(0, 12)),
+      baseline ? field('Before check', elapsed(last.at - release.at)) : field('Before failure', elapsed(match.ageMs)));
+    evidence.append(node('p', release.version, 'key-value'), node('p', caption + ' · ' + timestamp(release.at)), table);
+    if (match?.kind === 'recent') evidence.append(node('p', 'Timing alone cannot authorize a repair.'));
   } else {
     evidence.append(node('p', incident ? 'No reliable match' : 'No incident to match', 'key-value'),
       node('p', match?.reason ?? 'Record releases and return a version header on failed health checks.'));
@@ -665,11 +682,11 @@ function inspectIncident() {
   const fixes = state.repairs.filter(r => r.incidentId === incident?.id).reverse();
   const target = el('repairs');
   target.replaceChildren();
-  const latest = fixes[0];
+  const latestFix = fixes[0];
   const status = el('repair-status');
-  status.textContent = latest ? repairNames[latest.status] : 'No patch';
-  status.dataset.failed = String(latest?.status === 'failed');
-  if (!latest) {
+  status.textContent = latestFix ? repairNames[latestFix.status] : 'No patch';
+  status.dataset.failed = String(latestFix?.status === 'failed');
+  if (!latestFix) {
     const eligible = match?.kind === 'version' && incident.resolvedAt === null && state.status === 'incident';
     target.append(node('p', eligible ? (replay ? 'Open the recorded fix to see how the failing import was checked.' :
       'An exact version matched. Choose a source file with mergecue repair to check a proposed fix.') :
@@ -723,7 +740,7 @@ function jump(index) {
   el('next').textContent = stageActions[frame] + ' →';
   render();
   if (switchingView) {
-    const panel = frame === 2 ? el('patch-preview') : el('chart');
+    const panel = frame === 2 ? el('patch-preview') : el('health-view');
     for (const animation of panel.getAnimations()) animation.cancel();
     panel.animate([{ opacity: 0.75 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' });
   }
@@ -740,6 +757,11 @@ el('save').addEventListener('click', () => {
 const connection = el('connection');
 if (replay) {
   connection.textContent = 'Offline replay';
+  const diff = node('div', undefined, 'diff');
+  diff.append(node('code', '− ' + replay.edit.before), node('code', '+ ' + replay.edit.after));
+  el('patch-content').append(node('code', replay.frames[2].state.repairs[0].file), diff,
+    node('p', 'The alias keeps the original name used by the invoice.'));
+  el('patch-preview').hidden = false;
   el('playback').hidden = el('next').hidden = false;
   for (const [i, chapter] of replay.frames.entries()) {
     const button = node('button');

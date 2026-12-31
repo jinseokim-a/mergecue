@@ -32,9 +32,17 @@ async function demo(width, colorScheme) {
   assert.match(await page.locator('#evidence').innerText(), /10 s/);
   const box = await next.boundingBox();
   assert.ok(box && box.y + box.height <= page.viewportSize().height);
+  const positions = () => page.evaluate(() =>
+    ['#next', '#chapters', '.signal', '.candidate'].flatMap(selector => {
+      const { x, y, width, height } = document.querySelector(selector).getBoundingClientRect();
+      return [x + scrollX, y + scrollY, width, height];
+    }));
+  const initial = await positions();
   await next.focus();
   await page.keyboard.press('Enter');
   assert.equal(await title.textContent(), 'Patch verified');
+  assert.equal(await page.locator('#chart').isVisible(), false);
+  assert.equal(await page.locator('#patch-preview').isVisible(), true);
   assert.match(await page.locator('#patch-preview').innerText(), /formatCents as format/);
   const [file] = await Promise.all([page.waitForEvent('download'), page.locator('#save').click()]);
   const state = JSON.parse(readFileSync(await file.path()));
@@ -47,10 +55,17 @@ async function demo(width, colorScheme) {
   assert.match(await page.locator('#incident-detail').innerText(), /Resolved/);
   await next.click();
   assert.equal(await title.textContent(), 'Service healthy');
+  assert.match(await page.locator('#evidence').innerText(), /Last release/);
+  assert.doesNotMatch(await page.locator('#releases').innerText(), /Candidate/);
+  assert.equal(await page.locator('#chart').isVisible(), true);
+  assert.equal(await page.locator('#patch-preview').isVisible(), false);
   for (let i = 0; i < 4; i++) {
     const stage = page.locator('#chapters button').nth(i);
     await stage.click();
     assert.equal(await stage.getAttribute('aria-pressed'), 'true');
+    const current = await positions();
+    assert.ok(current.every((value, j) => Math.abs(value - initial[j]) < 1),
+      'replay controls and panels must retain their bounds');
     assert.equal(await page.locator('#chapters button[aria-pressed=true]').count(), 1);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   }
@@ -97,7 +112,7 @@ async function live() {
 }
 
 try {
-  for (const width of [390, 1440]) for (const scheme of ['light', 'dark']) await demo(width, scheme);
+  for (const width of [390, 720, 1440]) for (const scheme of ['light', 'dark']) await demo(width, scheme);
   await live();
 } finally {
   await browser.close();

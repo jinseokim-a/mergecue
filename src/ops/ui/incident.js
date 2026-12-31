@@ -8,6 +8,12 @@ let state = replay ? replay.frames[frame].state : saved;
 const title = { unknown: 'Waiting for checks', healthy: 'Service healthy', degraded: 'Health check failed',
   incident: 'Incident open', recovering: 'Recovery in progress' };
 const stageActions = ['See the incident', 'Inspect the fix', 'Check recovery', 'Replay from start'];
+const replayCaptions = [
+  'The service is responding normally.',
+  'Three failed checks identify version v1.4.1.',
+  'The import passes. Recovery is unconfirmed.',
+  'Two healthy checks confirmed recovery.',
+];
 const repairNames = { pending: 'Verifying', applied: 'Local branch created', verified: 'Patch verified', failed: 'Verification stopped' };
 const timestamp = ms => new Date(ms).toISOString().replace('T', ' ').slice(0, 19);
 const time = ms => timestamp(ms).slice(11);
@@ -42,15 +48,10 @@ function health() {
   const failures = samples.filter(s => !s.ok).length;
   const recovered = status === 'healthy' && state.incidents.length;
   const inspectingFix = Boolean(replay && frame === 2);
-  el('signal-title').textContent = inspectingFix ? 'Verified import edit' : 'Health checks';
-  el('patch-preview').hidden = !inspectingFix;
-  for (const id of ['check-count', 'signal-meta', 'axis', 'legend']) el(id).hidden = inspectingFix;
-  if (inspectingFix) {
-    const diff = node('div', undefined, 'diff');
-    diff.append(node('code', '− ' + replay.edit.before), node('code', '+ ' + replay.edit.after));
-    el('patch-preview').replaceChildren(node('code', state.repairs[0].file), diff,
-      node('p', 'The alias keeps the original name used by the invoice.'));
-  } else el('patch-preview').replaceChildren();
+  el('health-view').inert = inspectingFix;
+  el('patch-preview').inert = !inspectingFix;
+  const signal = document.querySelector('.signal');
+  signal.setAttribute('aria-labelledby', inspectingFix ? 'patch-title' : 'signal-title');
   el('headline').textContent = inspectingFix ? 'Patch verified' : recovered ? 'Service recovered' : title[status];
   const subtitle = {
     unknown: 'Start a watch to collect health checks for this service.',
@@ -60,18 +61,16 @@ function health() {
     incident: 'Consecutive checks failed. Review the deployment match and verification status below.',
     recovering: 'The service responded successfully. More consecutive passes are required to close the incident.',
   };
-  el('explanation').textContent = inspectingFix
-    ? 'The import check passes. The incident stays open until the service responds successfully.'
-    : subtitle[status];
+  el('explanation').textContent = replay ? replayCaptions[frame] : subtitle[status];
   el('check-count').textContent = samples.length + (samples.length === 1 ? ' sample' : ' samples');
   el('signal-meta').replaceChildren(node('span', last
     ? (last.status ? 'HTTP ' + last.status : last.error === 'network' ? 'Network error' : 'Timed out') + ' · ' + last.latencyMs + ' ms'
     : 'No samples'), node('span', failures + ' failed'));
-  document.querySelector('.signal').dataset.failing = String(last && !last.ok);
+  signal.dataset.failing = String(last && !last.ok);
   el('axis').replaceChildren(...(last ? [node('span', time(samples[0].at)), node('span', time(last.at))] : []));
   const chart = el('chart');
   chart.replaceChildren();
-  chart.toggleAttribute('hidden', !last || inspectingFix);
+  chart.toggleAttribute('hidden', !last);
   chart.setAttribute('aria-label', `${samples.length} recent health checks in order. ${failures} failed. See individual checks for exact readings.`);
   const add = (type, attrs) => {
     const child = document.createElementNS('http://www.w3.org/2000/svg', type);
@@ -118,15 +117,20 @@ function inspectIncident() {
   } else detail.append(node('p', 'No incidents recorded.'));
   const evidence = el('evidence');
   evidence.replaceChildren();
-  if (deployment) {
-    const caption = match.kind === 'version' ? 'Version match' : 'Timing only';
+  const last = state.samples.at(-1);
+  const latest = state.deployments.at(-1);
+  const baseline = !incident && state.status === 'healthy' && latest && latest.at <= last.at &&
+    (last.version === latest.version || last.version === latest.sha);
+  const release = baseline ? latest : deployment;
+  if (release) {
+    const caption = baseline ? 'Last release' : match.kind === 'version' ? 'Version match' : 'Timing only';
     const table = node('dl');
     table.append(field('Environment', state.environment),
-      field('Probe version', incident.version ?? 'Unavailable'),
-      field('Commit', deployment.sha.slice(0, 12)),
-      field('Before failure', elapsed(match.ageMs)));
-    evidence.append(node('p', deployment.version, 'key-value'), node('p', caption + ' · ' + timestamp(deployment.at)), table);
-    if (match.kind === 'recent') evidence.append(node('p', 'Timing alone cannot authorize a repair.'));
+      field('Probe version', baseline ? last.version : incident.version ?? 'Unavailable'),
+      field('Commit', release.sha.slice(0, 12)),
+      baseline ? field('Before check', elapsed(last.at - release.at)) : field('Before failure', elapsed(match.ageMs)));
+    evidence.append(node('p', release.version, 'key-value'), node('p', caption + ' · ' + timestamp(release.at)), table);
+    if (match?.kind === 'recent') evidence.append(node('p', 'Timing alone cannot authorize a repair.'));
   } else {
     evidence.append(node('p', incident ? 'No reliable match' : 'No incident to match', 'key-value'),
       node('p', match?.reason ?? 'Record releases and return a version header on failed health checks.'));
@@ -142,11 +146,11 @@ function inspectIncident() {
   const fixes = state.repairs.filter(r => r.incidentId === incident?.id).reverse();
   const target = el('repairs');
   target.replaceChildren();
-  const latest = fixes[0];
+  const latestFix = fixes[0];
   const status = el('repair-status');
-  status.textContent = latest ? repairNames[latest.status] : 'No patch';
-  status.dataset.failed = String(latest?.status === 'failed');
-  if (!latest) {
+  status.textContent = latestFix ? repairNames[latestFix.status] : 'No patch';
+  status.dataset.failed = String(latestFix?.status === 'failed');
+  if (!latestFix) {
     const eligible = match?.kind === 'version' && incident.resolvedAt === null && state.status === 'incident';
     target.append(node('p', eligible ? (replay ? 'Open the recorded fix to see how the failing import was checked.' :
       'An exact version matched. Choose a source file with mergecue repair to check a proposed fix.') :
@@ -200,7 +204,7 @@ function jump(index) {
   el('next').textContent = stageActions[frame] + ' →';
   render();
   if (switchingView) {
-    const panel = frame === 2 ? el('patch-preview') : el('chart');
+    const panel = frame === 2 ? el('patch-preview') : el('health-view');
     for (const animation of panel.getAnimations()) animation.cancel();
     panel.animate([{ opacity: 0.75 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' });
   }
@@ -217,6 +221,11 @@ el('save').addEventListener('click', () => {
 const connection = el('connection');
 if (replay) {
   connection.textContent = 'Offline replay';
+  const diff = node('div', undefined, 'diff');
+  diff.append(node('code', '− ' + replay.edit.before), node('code', '+ ' + replay.edit.after));
+  el('patch-content').append(node('code', replay.frames[2].state.repairs[0].file), diff,
+    node('p', 'The alias keeps the original name used by the invoice.'));
+  el('patch-preview').hidden = false;
   el('playback').hidden = el('next').hidden = false;
   for (const [i, chapter] of replay.frames.entries()) {
     const button = node('button');

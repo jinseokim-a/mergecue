@@ -8,6 +8,7 @@
 #connection[data-offline=true] { color: var(--red); }
 #next {
   background: var(--lime); border: 1px solid #537347; padding: 12px 22px;
+  width: 230px; max-width: 100%; flex: none;
   border-radius: 10px; font-weight: 650; min-height: 48px; color: #142823;
 }
 #next:hover { background: #d5ffb6; }
@@ -30,8 +31,11 @@
 .ops-columns { display: grid; grid-template-columns: 1.32fr 1fr; gap: 18px; }
 .ops-columns > * { min-width: 0; }
 .signal, .candidate, .response, .activity { padding: 22px 24px; }
-.signal { background: #162c27; color: #fff; border-radius: 16px; display: flex; flex-direction: column; }
-#check-count { color: #cae2dc; }
+.signal { background: #162c27; color: #fff; border-radius: 16px; display: grid; }
+/* Both replay views size the same cell, including when a code line wraps. */
+#health-view, #patch-preview { grid-area: 1 / 1; min-width: 0; display: flex; flex-direction: column; }
+.signal > [inert] { visibility: hidden; }
+#check-count { color: #cae2dc; min-width: 10ch; text-align: right; }
 #signal-meta { margin-top: 9px; color: #c3f296; min-height: 28px; }
 .signal[data-failing=true] #signal-meta { color: #ffb6a6; }
 #chart { margin: 10px 0 8px; flex: 1; width: 100%; min-height: 130px; max-height: 210px; }
@@ -54,10 +58,10 @@
 #repair-status { color: var(--green); }
 #repair-status[data-failed=true] { color: var(--red); }
 .response, .activity, .readings { margin-top: 18px; }
-#patch-preview { margin: auto 0; padding-top: 14px; font-size: var(--copy); }
-#patch-preview > code, #patch-preview p { color: #d8e9df; }
+#patch-content { margin: auto 0; padding-top: 14px; font-size: var(--copy); }
+#patch-content > code, #patch-preview p { color: #d8e9df; }
 #patch-preview p { margin-top: 13px; max-width: 56ch; }
-#patch-preview > code { font-size: var(--label); }
+#patch-content > code { font-size: var(--label); }
 .response .section-head, .activity .section-head { flex-wrap: wrap; }
 #repairs article + article { border-top: 1px solid var(--rule); margin-top: 16px; padding-top: 12px; }
 #patch-preview .diff { background: #10251e; padding: 14px 16px; border-radius: 10px; margin-top: 14px; }
@@ -76,6 +80,7 @@
 .readings[open] { padding-bottom: 20px; }
 .incident-page p, .incident-page span, .incident-page button, .incident-page code { overflow-wrap: anywhere; }
 @media (max-width: 900px) {
+  #next { width: 100%; }
   .ops-columns { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .signal, .candidate, .response, .activity { padding: 18px; }
   #chapters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -83,7 +88,7 @@
   .ops-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 }
 @media (max-width: 640px) {
-  #next { width: 100%; }
+  .status-row:has(#next:not([hidden])) #explanation { min-block-size: 2lh; }
   .scope-row { gap: 6px 14px; }
   .status-row { gap: 14px; }
   .source { max-width: 100%; }
@@ -98,6 +103,9 @@
   .readings { padding: 8px 16px; }
   .ops-row time { line-height: 1.4; }
   .response, .activity, .readings { margin-top: 14px; }
+}
+@media (max-width: 390px) {
+  .status-row h1 { font-size: clamp(30px, 9.2vw, 36px); }
 }
 @media (forced-colors: active) {
   #chapters button[aria-pressed=true] { outline: 2px solid Highlight; }

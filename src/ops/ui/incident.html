@@ -43,15 +43,20 @@
     </div>
     <div class="ops-columns">
       <section class="signal" aria-labelledby="signal-title">
-        <div class="section-head">
-          <h2 id="signal-title">Health checks</h2>
-          <span id="check-count"></span>
+        <div id="health-view">
+          <div class="section-head">
+            <h2 id="signal-title">Health checks</h2>
+            <span id="check-count"></span>
+          </div>
+          <div id="signal-meta"></div>
+          <svg id="chart" viewBox="0 0 600 144" role="img" aria-label="No readings" preserveAspectRatio="none"></svg>
+          <div id="axis" class="scope-row"></div>
+          <div class="legend" id="legend"><span>✓ Healthy</span><span>× Failed</span><span>Height = latency</span></div>
         </div>
-        <div id="signal-meta"></div>
-        <div id="patch-preview" hidden></div>
-        <svg id="chart" viewBox="0 0 600 144" role="img" aria-label="No readings" preserveAspectRatio="none"></svg>
-        <div id="axis" class="scope-row"></div>
-        <div class="legend" id="legend"><span>✓ Healthy</span><span>× Failed</span><span>Height = latency</span></div>
+        <div id="patch-preview" hidden>
+          <h2 id="patch-title">Verified import edit</h2>
+          <div id="patch-content"></div>
+        </div>
       </section>
       <section class="panel candidate" aria-labelledby="match-title">
         <h2 id="match-title">Deployment evidence</h2>
