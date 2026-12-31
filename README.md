@@ -1,16 +1,33 @@
 # MergeCue
 
-**Find pull requests that merge cleanly but break imports together.**
+**Rehearse pull requests before merging and investigate failures after deployment.**
 
 [![CI](https://github.com/jinseokim-a/mergecue/actions/workflows/ci.yml/badge.svg)](https://github.com/jinseokim-a/mergecue/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT-176045)](LICENSE)
-[Interactive demo](https://jinseokim-a.github.io/mergecue/) · [Download](https://github.com/jinseokim-a/mergecue/releases/latest) · [한국어](docs/README.ko.md)
+[PR rehearsal](https://jinseokim-a.github.io/mergecue/) · [Incident replay](https://jinseokim-a.github.io/mergecue/incidents.html) · [Download](https://github.com/jinseokim-a/mergecue/releases/latest) · [한국어](docs/README.ko.md)
 
-MergeCue simulates GitHub PRs or local Git revisions in order, traces new JavaScript and TypeScript import errors to specific changes, and can show which PRs to defer. It works from Git objects without checking out candidate branches, installing their dependencies or executing their code.
+MergeCue simulates GitHub PRs or local Git revisions in order, traces new JavaScript and TypeScript import errors to specific changes, and can show which PRs to defer. PR checks work from Git objects without checking out candidate branches or running project code. The optional incident tools monitor an HTTP endpoint, correlate failures with releases and verify one-file repair proposals.
 
 [![Interactive report with three alternatives for keeping two PRs. Two providers export format through index.mjs and the invoice import becomes ambiguous.](docs/demo.png)](https://jinseokim-a.github.io/mergecue/)
 
-## See the failure
+## After deployment
+
+[Replay an incident](https://jinseokim-a.github.io/mergecue/incidents.html) from an HTTP 503 through a verified patch to two successful recovery checks. The replay runs offline and uses a recorded edit. For a monitored service, start with these commands after installing the CLI.
+
+```sh
+mergecue deploy --service invoices --env production --repo . --ref HEAD --version v1.4.1
+mergecue watch --service invoices --env production --url http://127.0.0.1:8080/health --port 0
+```
+
+The watcher runs in the foreground. Open the loopback URL it prints, or inspect a snapshot from another terminal.
+
+```sh
+mergecue report --service invoices --env production --html incident.html
+```
+
+Return `X-MergeCue-Version` on failing responses to match a release or commit. Timing-only matches never authorize automatic repairs. AI requests require explicit opt-in and send selected code to a provider. The optional `--test` mode runs a selected regression in a constrained Docker container. No command pushes or deploys a fix. See the [incident guide](docs/incidents.md) for deployment imports, repair privacy, test requirements and recovery.
+
+## Before merging
 
 Open the [browser demo](https://jinseokim-a.github.io/mergecue/). Choose **Defer #43**, then **Show full queue** and **Try the fix**. Every selection replays a result computed from a real Git history.
 
@@ -33,13 +50,14 @@ The [integration tests](test/integration.test.mjs) compare all eight combination
 Requires **Node.js 22.13+** and **Git 2.43+** on Linux or macOS. The public demo and local checks need no account or API key.
 
 ```sh
-npx --yes github:jinseokim-a/mergecue#v0.2.0 demo --html demo.html
+npx --yes github:jinseokim-a/mergecue#v0.3.0 demo --html demo.html
+npx --yes github:jinseokim-a/mergecue#v0.3.0 demo --incident --html incident.html
 ```
 
 For repeated use, install the [release tarball](https://github.com/jinseokim-a/mergecue/releases/latest). It bundles the parser and its dependencies. The following command works offline after downloading the file.
 
 ```sh
-npm install --global --offline --ignore-scripts ./mergecue-0.2.0.tgz
+npm install --global --offline --ignore-scripts ./mergecue-0.3.0.tgz
 mergecue demo
 mergecue demo --fixed
 ```
@@ -99,7 +117,7 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - uses: jinseokim-a/mergecue@v0.2.0
+      - uses: jinseokim-a/mergecue@v0.3.0
         id: cue
         with:
           pull-requests: ${{ inputs.prs }}
@@ -119,7 +137,7 @@ The action writes a job summary. It posts no comments. Use `base` and `limit` wi
 
 Read step outputs in a later step with `if: always()` if a queue failure should still produce a report. A setup failure can occur before any outputs are written.
 
-## What the result means
+## What PR check results mean
 
 - **Clear** means no new errors were detected among checked imports relative to the base. Inspect the skipped count before relying on a clear result.
 - **Broken** reports a missing module, missing export or ambiguous export. A verified reproducer is *1-minimal*. Removing any one of its members removed that finding in the checks performed. Other reproducing sets can exist.

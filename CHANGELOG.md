@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 · 2026-12-31
+
+- Add foreground HTTP monitoring, consecutive-failure and recovery thresholds, live loopback dashboards and offline incident reports.
+- Record successful manual deployments or import GitHub deployment statuses. Match the service, environment, observed version and first failure time. Mark insufficient evidence explicitly.
+- Add optional OmO and local-command repair providers. Verify a one-file import change statically, or run a selected regression in offline Docker against a deployed snapshot. Save a patch and optionally create a local branch.
+- Keep pending, verified, locally applied and recovered states separate. Reconcile interrupted branch creation without reissuing a model request.
+- Add a replayable incident example, browser tests and Docker verification on Linux CI.
+
 ## 0.2.0 · 2026-12-30
 
 - Discover up to 20 open non-draft pull requests with `github OWNER/REPO --open`. Recheck target branches and handle historical PR base SHAs using a verified live branch tip.

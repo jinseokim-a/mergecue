@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'sha256-cfYVBJ7psbQFoYqyZXjHsICSgKYkIJeZvWbGnCjnApM='; style-src 'sha256-9MVh61nqaDLLaSoGg7YQwrH0QMH0VG3bkp4mtNq0Zvk='; img-src data:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'sha256-WwFOGrkB0kHeX6dciXl0GoH28JCg9WfBG3jut5/hE2E='; style-src 'sha256-aK+c9Ph9+ONJbtkxoy1mPtD0YUVodt6RP8A1cA2Q188='; img-src data:">
   <meta name="referrer" content="no-referrer">
   <meta name="description" content="Rehearse combinations of pull requests and isolate broken imports before merging.">
   <title>MergeCue · Import rehearsal</title>
@@ -322,6 +322,21 @@ button:active, a:active, .choice:active { filter: brightness(.92); }
   .alternative[aria-pressed=true] { outline: 2px solid Highlight; }
   .alternative[aria-pressed=true] .choice-marker { background: Highlight; }
 }
+
+.response-link { margin-left: auto; min-height: 44px; align-content: center; text-decoration: none; font-size: 14px; font-weight: 550; }
+.response-link:not([hidden]) + .repo-link { margin-left: 24px; }
+.response-link:hover { color: var(--lime); }
+@media (max-width: 560px) {
+  .wide-only { display: none; }
+  .response-link:not([hidden]) + .repo-link { margin-left: 14px; }
+  .response-link, .repo-link { font-size: 15px; }
+  .nav { flex-wrap: wrap; column-gap: 4px; }
+}
+@media (max-width: 370px) {
+  .response-link:not([hidden]) + .repo-link { margin-left: 8px; }
+  .response-link:not([hidden]) + .repo-link svg { display: none; }
+  .brand { font-size: 17px; gap: 5px; }
+}
 </style>
 </head>
 <body>
@@ -335,8 +350,9 @@ button:active, a:active, .choice:active { filter: brightness(.92); }
         MergeCue
       </div>
       <span class="nav-label" id="mode">Import rehearsal</span>
+      <a class="response-link" href="https://jinseokim-a.github.io/mergecue/incidents.html" id="show-incidents" hidden>Incidents ↗</a>
       <a href="https://github.com/jinseokim-a/mergecue" target="_blank" rel="noopener noreferrer" class="repo-link">
-        View on GitHub <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg>
+        <span><span class="wide-only">View on </span>GitHub</span> <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg>
       </a>
     </div>
   </header>
@@ -445,7 +461,7 @@ button:active, a:active, .choice:active { filter: brightness(.92); }
     <p>MergeCue · Static import checks in merge order</p>
     <button class="text-button" type="button" id="save">Download JSON ↓</button>
   </footer>
-  <script type="application/json" id="payload">{"report":{"schemaVersion":1,"base":{"ref":"main","sha":"0eb4ed7f2d059cc1e66f934f4425699e987de06c"},"candidates":[{"ref":"pr/41","sha":"8b19010b1aec2440a8099fec5ddf1ba7766624cb"},{"ref":"pr/42","sha":"cab9fe7cb45cf8c73156e25d3a40e55d7b411a76"},{"ref":"pr/43","sha":"3cfd4f41aea3c8eae2bd1cb3cc30d882b1e7f2f0"}],"baseline":{"issues":[],"skipped":[],"stats":{"files":3,"imports":1}},"checks":[{"refs":[],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":3,"imports":1}},{"refs":["pr/41"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":3,"imports":2}},{"refs":["pr/42"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":3,"imports":1}},{"refs":["pr/43"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":2}},{"refs":["pr/41","pr/42"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":3,"imports":2}},{"refs":["pr/41","pr/43"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":3}},{"refs":["pr/42","pr/43"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":2}},{"refs":["pr/41","pr/42","pr/43"],"status":"broken","issues":[{"kind":"ambiguous-export","file":"invoice.mjs","line":1,"specifier":"./index.mjs","symbol":"format","origins":["date.mjs","money.mjs"]}],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":3}}],"full":{"refs":["pr/41","pr/42","pr/43"],"status":"broken","issues":[{"kind":"ambiguous-export","file":"invoice.mjs","line":1,"specifier":"./index.mjs","symbol":"format","origins":["date.mjs","money.mjs"]}],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":3}},"skipped":[],"findings":[{"issue":{"kind":"ambiguous-export","file":"invoice.mjs","line":1,"specifier":"./index.mjs","symbol":"format","origins":["date.mjs","money.mjs"]},"refs":["pr/41","pr/42","pr/43"],"verified":true,"interaction":true}],"exhaustive":true,"plan":{"optimal":true,"options":[{"keep":["pr/41","pr/42"],"defer":["pr/43"],"skippedCount":0},{"keep":["pr/41","pr/43"],"defer":["pr/42"],"skippedCount":0},{"keep":["pr/42","pr/43"],"defer":["pr/41"],"skippedCount":0}]}},"alternate":{"schemaVersion":1,"base":{"ref":"main","sha":"0eb4ed7f2d059cc1e66f934f4425699e987de06c"},"candidates":[{"ref":"pr/41","sha":"d45525350f6953d92d36edc3582237bb8731f5d2"},{"ref":"pr/42","sha":"cab9fe7cb45cf8c73156e25d3a40e55d7b411a76"},{"ref":"pr/43","sha":"3cfd4f41aea3c8eae2bd1cb3cc30d882b1e7f2f0"}],"baseline":{"issues":[],"skipped":[],"stats":{"files":3,"imports":1}},"checks":[{"refs":[],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":3,"imports":1}},{"refs":["pr/41"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":3,"imports":3}},{"refs":["pr/42"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":3,"imports":1}},{"refs":["pr/43"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":2}},{"refs":["pr/41","pr/42"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":3,"imports":3}},{"refs":["pr/41","pr/43"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":4}},{"refs":["pr/42","pr/43"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":2}},{"refs":["pr/41","pr/42","pr/43"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":4}}],"full":{"refs":["pr/41","pr/42","pr/43"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":4}},"skipped":[],"findings":[],"exhaustive":true,"plan":{"optimal":true,"options":[{"keep":["pr/41","pr/42","pr/43"],"defer":[],"skippedCount":0}]}},"fixed":false,"repository":null,"version":"0.2.0","demo":{"descriptions":{"pr/41":"Re-export the date helpers","pr/42":"Add a date formatter","pr/43":"Format the invoice total"},"fixLine":"export { format } from './money.mjs';"}}</script>
+  <script type="application/json" id="payload">{"report":{"schemaVersion":1,"base":{"ref":"main","sha":"0eb4ed7f2d059cc1e66f934f4425699e987de06c"},"candidates":[{"ref":"pr/41","sha":"8b19010b1aec2440a8099fec5ddf1ba7766624cb"},{"ref":"pr/42","sha":"cab9fe7cb45cf8c73156e25d3a40e55d7b411a76"},{"ref":"pr/43","sha":"3cfd4f41aea3c8eae2bd1cb3cc30d882b1e7f2f0"}],"baseline":{"issues":[],"skipped":[],"stats":{"files":3,"imports":1}},"checks":[{"refs":[],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":3,"imports":1}},{"refs":["pr/41"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":3,"imports":2}},{"refs":["pr/42"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":3,"imports":1}},{"refs":["pr/43"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":2}},{"refs":["pr/41","pr/42"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":3,"imports":2}},{"refs":["pr/41","pr/43"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":3}},{"refs":["pr/42","pr/43"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":2}},{"refs":["pr/41","pr/42","pr/43"],"status":"broken","issues":[{"kind":"ambiguous-export","file":"invoice.mjs","line":1,"specifier":"./index.mjs","symbol":"format","origins":["date.mjs","money.mjs"]}],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":3}}],"full":{"refs":["pr/41","pr/42","pr/43"],"status":"broken","issues":[{"kind":"ambiguous-export","file":"invoice.mjs","line":1,"specifier":"./index.mjs","symbol":"format","origins":["date.mjs","money.mjs"]}],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":3}},"skipped":[],"findings":[{"issue":{"kind":"ambiguous-export","file":"invoice.mjs","line":1,"specifier":"./index.mjs","symbol":"format","origins":["date.mjs","money.mjs"]},"refs":["pr/41","pr/42","pr/43"],"verified":true,"interaction":true}],"exhaustive":true,"plan":{"optimal":true,"options":[{"keep":["pr/41","pr/42"],"defer":["pr/43"],"skippedCount":0},{"keep":["pr/41","pr/43"],"defer":["pr/42"],"skippedCount":0},{"keep":["pr/42","pr/43"],"defer":["pr/41"],"skippedCount":0}]}},"alternate":{"schemaVersion":1,"base":{"ref":"main","sha":"0eb4ed7f2d059cc1e66f934f4425699e987de06c"},"candidates":[{"ref":"pr/41","sha":"d45525350f6953d92d36edc3582237bb8731f5d2"},{"ref":"pr/42","sha":"cab9fe7cb45cf8c73156e25d3a40e55d7b411a76"},{"ref":"pr/43","sha":"3cfd4f41aea3c8eae2bd1cb3cc30d882b1e7f2f0"}],"baseline":{"issues":[],"skipped":[],"stats":{"files":3,"imports":1}},"checks":[{"refs":[],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":3,"imports":1}},{"refs":["pr/41"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":3,"imports":3}},{"refs":["pr/42"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":3,"imports":1}},{"refs":["pr/43"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":2}},{"refs":["pr/41","pr/42"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":3,"imports":3}},{"refs":["pr/41","pr/43"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":4}},{"refs":["pr/42","pr/43"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":2}},{"refs":["pr/41","pr/42","pr/43"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":4}}],"full":{"refs":["pr/41","pr/42","pr/43"],"status":"clear","issues":[],"conflicts":[],"skippedCount":0,"stats":{"files":4,"imports":4}},"skipped":[],"findings":[],"exhaustive":true,"plan":{"optimal":true,"options":[{"keep":["pr/41","pr/42","pr/43"],"defer":[],"skippedCount":0}]}},"fixed":false,"repository":null,"version":"0.3.0","demo":{"descriptions":{"pr/41":"Re-export the date helpers","pr/42":"Add a date formatter","pr/43":"Format the invoice total"},"fixLine":"export { format } from './money.mjs';"}}</script>
   <script>'use strict';
 
 // The browser replays real checks from the CLI. A missing subset is untested.
@@ -535,6 +551,7 @@ function setupQueue() {
     byId('plan-live').textContent = 'Showing the full queue.';
   });
   if (!demo) return;
+  byId('show-incidents').hidden = false;
   byId('command').textContent = 'npx --yes github:jinseokim-a/mergecue#v' + version +
     ' github OWNER/REPO --open --plan --html report.html';
   byId('diagram').hidden = byId('repair').hidden = byId('start').hidden = false;

@@ -27,6 +27,6 @@ body:
     id: versions
     attributes:
       label: MergeCue, Node, Git and OS versions
-      placeholder: MergeCue 0.2.0, Node 24, Git 2.50, macOS
+      placeholder: MergeCue 0.3.0, Node 24, Git 2.50, macOS
     validations:
       required: true

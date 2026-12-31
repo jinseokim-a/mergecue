@@ -1,0 +1,782 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'; script-src 'sha256-KssFP7HmnbmdQao2BN7v5iPBIA07wOMH6NcQs2p4y4Y='; style-src 'sha256-eSlV3s25zG/F9YBk2sf9meh+484IAQXSDXVuVZupy1g='; img-src data:">
+  <meta name="referrer" content="no-referrer">
+  <title>MergeCue · Incident history</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='9' fill='%23152824'/%3E%3Cpath d='M9 8v5q0 5 5 5h8q5 0 5 5v5M9 28v-5q0-5 5-5h8q5 0 5-5V8' stroke='%23c2fb72' stroke-width='4' fill='none'/%3E%3C/svg%3E">
+  <style>:root {
+  color-scheme: light dark;
+  --paper: #f5f6f2;
+  --ink: #142823;
+  --muted: #576961;
+  --rule: #dce2dc;
+  --control: #75867c;
+  --title: 24px;
+  --subhead: 19px;
+  --copy: 15px;
+  --label: 14px;
+  --lime: #bdff83;
+  --green: #166342;
+  --red: #a53129;
+  --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  font: 16px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+}
+* { box-sizing: border-box; }
+body, h1, h2, h3, p { margin: 0; }
+body { background: var(--paper); }
+p { text-wrap: pretty; }
+button, input { font: inherit; }
+a { color: inherit; }
+button, summary, label { cursor: pointer; }
+button { color: inherit; border: none; background: none; padding: 0; }
+button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visible {
+  outline: 3px solid #3285e4;
+  outline-offset: 4px;
+}
+[hidden] { display: none !important; }
+code, .source, .block, #tally, #verdict, .ref, .sha, .combo, .line-no { font-family: var(--mono); }
+.wrap { max-width: 1156px; width: calc(100% - 88px); margin: auto; }
+.mast { color: white; background: #152824; }
+.nav, .brand, .repo-link, .section-head, #repair, footer, .command { display: flex; align-items: center; }
+.nav { min-height: 68px; }
+.brand { gap: 10px; font-weight: 730; font-size: 21px; letter-spacing: -.8px; }
+.nav-label { margin-left: 20px; padding-left: 20px; border-left: 1px solid #53635d; color: #bbcbc3; font-size: 14px; }
+.repo-link { gap: 8px; margin-left: auto; color: white; font-size: 14px; text-decoration: none; font-weight: 550; }
+.repo-link:hover { color: var(--lime); }
+.intro { padding: 35px 0 26px; }
+.source { font-weight: 600; letter-spacing: .01em; color: var(--green); font-size: 14px; overflow-wrap: anywhere; }
+h1 { margin: 7px 0 9px; font-size: clamp(34px, 4.2vw, 54px); line-height: 1.1; letter-spacing: -.037em; font-weight: 660; text-wrap: balance; }
+#explanation { color: #45584e; font-size: clamp(17px, 1.45vw, 18px); letter-spacing: -.015em; max-width: 60ch; overflow-wrap: anywhere; }
+h2 { font-size: var(--title); font-weight: 650; letter-spacing: -.025em; line-height: 1.35; }
+.panel, .stage { border-radius: 16px; border: 1px solid var(--rule); }
+.panel { background: white; }
+.workspace { display: grid; grid-template-columns: minmax(295px, 32%) 1fr; gap: 18px; }
+.section-head, #repair, footer, .command { justify-content: space-between; gap: 12px; }
+.section-head { min-height: 28px; }
+.text-button { font-weight: 600; color: var(--green); border-radius: 3px; min-height: 32px; }
+.text-button:hover { text-decoration: underline; }
+.candidates { padding: 18px 22px 20px; display: flex; flex-direction: column; min-width: 0; }
+#queue { margin: 12px -5px 15px; max-height: 335px; overflow: auto; padding: 3px 5px; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(max-content, auto); gap: 9px; flex: 1; }
+.choice { border: 1px solid var(--rule); border-radius: 10px; padding: 11px 13px; display: flex; align-items: center; gap: 12px; min-height: 64px; }
+.choice:has(:checked) { background: #f1f7ed; border-color: #bdd6b7; }
+.choice:hover { border-color: #638c72; }
+.choice-text { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.ref { font-weight: 650; color: var(--green); }
+.change { font-size: 15px; line-height: 1.4; font-weight: 550; margin-top: 3px; letter-spacing: -.02em; }
+.sha { color: var(--muted); }
+.choice input { margin: 0 0 0 auto; appearance: none; border: 1px solid #607167; background: #e0e5e0; height: 23px; width: 39px; flex: none; border-radius: 20px; cursor: pointer; padding: 3px; }
+.choice input::after { content: ''; background: #586b60; width: 15px; height: 15px; display: block; border-radius: 50%; }
+.choice input:checked { background: #255d46; border-color: #255d46; }
+.choice input:checked::after { background: var(--lime); transform: translateX(16px); }
+.muted { color: var(--muted); font-size: 14px; line-height: 1.5; }
+.stage { background: #162c27; color: #fff; padding: 20px 24px 22px; display: flex; flex-direction: column; min-width: 0; border-color: #162c27; }
+#verdict { display: inline-flex; gap: 8px; color: var(--lime); background: #274837; border-radius: 6px; font-weight: 550; padding: 5px 9px; }
+#stage[data-state=broken] #verdict, #stage[data-state=conflict] #verdict { color: #ffbab2; background: #4e3431; }
+#stage[data-state=unknown] #verdict, #stage[data-state=partial] #verdict { color: #ffde9e; background: #453c2d; }
+#diagram { flex: 1; display: flex; flex-direction: column; }
+.diagram { display: grid; flex: 1; grid-template-columns: 25% 13% 24% 13% 25%; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); align-items: center; min-height: 188px; margin: 10px -6px 8px; padding: 4px 12px; background: radial-gradient(#395047 .8px, transparent .9px) center / 14px 14px; }
+.block { background: #28523f; position: relative; border-radius: 8px; text-align: center; font-weight: 550; font-size: 14px; padding: 9px 8px; }
+.block span { color: #beefb2; font-weight: 450; display: block; margin-top: 1px; }
+.money, .date { grid-area: 1/1; }
+.date { grid-row: 2; }
+.join, .link { width: 100%; height: 100%; grid-area: 1/2/3/3; pointer-events: none; }
+.link { grid-column: 4; }
+.diagram path { stroke: #9bd484; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.barrel { grid-area: 1/3/3/4; }
+.client { grid-area: 1/5/3/6; }
+.block.warn { color: #fff; background: #603833; }
+.block.warn span { color: #ffbaac; }
+.diagram .warn-line { stroke: #ff9b88; }
+.diagram .quiet-line { stroke: #70867c; stroke-dasharray: 4 5; }
+.block.quiet { background: #263e35; color: #b6c8c0; }
+.block.quiet span { color: #adc1b9; }
+.code-line { display: flex; gap: 14px; background: #0d201c; border-radius: 7px; padding: 11px 14px; color: #e8f3ee; overflow-wrap: anywhere; }
+.line-no { color: #93a49d; user-select: none; }
+#stage[data-state=broken] #import-line { color: #ffc4b9; }
+#repair { margin-top: 16px; gap: 16px; }
+#patch-label { display: block; color: #c1d1ca; }
+#patch { color: var(--lime); overflow-wrap: anywhere; }
+#toggle-fix, #copy { font-weight: 670; font-size: 14px; border-radius: 8px; background: var(--lime); color: #142a22; padding: 10px 16px; min-height: 44px; flex: none; }
+#toggle-fix:hover, #copy:hover { background: #daffb2; }
+#toggle-fix[aria-pressed=true] { background: white; }
+#details { color: #e0eee7; font-size: var(--copy); overflow-wrap: anywhere; max-height: 400px; overflow: auto; }
+#details article { padding: 16px 0; border-bottom: 1px solid #466054; }
+#details article:last-child { border: none; }
+#details h3 { font-size: var(--subhead); color: white; margin: 0 0 4px; }
+#details p { margin: 6px 0; max-width: 60ch; }
+#details code { color: var(--lime); }
+#details .select-proof { color: var(--lime); text-decoration: underline; text-underline-offset: 4px; padding: 8px 0; text-align: left; }
+.matrix { padding: 17px 22px 16px; margin-top: 18px; }
+#tally { color: #3e534b; text-align: right; }
+#subsets { display: grid; grid-auto-rows: max-content; grid-template-columns: repeat(auto-fit, minmax(116px, 1fr)); gap: 8px; margin: 14px 0 12px; max-height: 340px; overflow: auto; padding: 4px; margin-left: -4px; margin-right: -4px; }
+.combo { font-weight: 550; font-size: var(--label); border: 1px solid var(--control); border-radius: 8px; padding: 10px 4px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; text-align: center; gap: 5px; line-height: 1.45; overflow-wrap: anywhere; min-width: 0; }
+.combo .state { color: var(--green); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; font-weight: 570; }
+.combo[data-state=broken], .combo[data-state=conflict] { background: #fff4f1; border-color: #b45649; }
+.combo[data-state=broken] .state, .combo[data-state=conflict] .state { color: var(--red); }
+.combo[data-state=partial] .state { color: #7b5317; }
+.combo[aria-pressed=true] {
+  box-shadow: 0 0 0 1px var(--ink);
+  border-color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 10%, var(--paper));
+}
+.combo[aria-pressed=true] .state::before {
+  content: '';
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 7px;
+  vertical-align: -1px;
+  border-radius: 50%;
+  color: var(--ink);
+  border: 1.5px solid currentColor;
+  background: radial-gradient(circle at center, currentColor 0 38%, transparent 40%);
+  box-sizing: border-box;
+}
+.combo:is([data-state=broken], [data-state=conflict])[aria-pressed=true] {
+  background: color-mix(in srgb, var(--red) 15%, var(--paper));
+}
+.combo:hover { border-color: #3e5a49; }
+.combo span { max-width: 100%; }
+#subsets:not(:has(.combo:nth-child(9))),
+#queue:not(:has(.choice:nth-child(5))) { max-height: none; }
+.coverage { margin-top: 14px; padding: 12px 22px; font-size: 14px; color: #465c50; }
+summary { font-weight: 550; padding: 4px 0; }
+#coverage { padding: 10px 0 2px; font-size: 14px; max-height: 340px; overflow: auto; overflow-wrap: anywhere; }
+#coverage p + p { margin-top: 5px; }
+.get-started { padding: 28px 3px 15px; }
+.get-started p { margin-top: 6px; color: #44584f; font-size: 14px; }
+.command { background: #182d26; color: white; border-radius: 10px; padding: 12px 14px 12px 18px; overflow-wrap: anywhere; margin: 14px 0; }
+.command code { font-size: 14px; user-select: all; }
+footer.wrap { margin-top: 24px; border-top: 1px solid var(--rule); padding: 16px 0 30px; color: var(--muted); font-size: 13px; }
+footer button { flex: none; }
+/* Standard interactions, readable ref labels and grouped switch targets. */
+:root { overflow-wrap: anywhere; scrollbar-color: #65786d var(--paper); caret-color: var(--green); }
+::selection { background: #d1f8b6; color: #142823; }
+a { text-underline-offset: 4px; }
+.nav > *, .choice-text > *, #repair > *, .command > *, .section-head > *, .block, .diagram > *, footer > * { min-width: 0; }
+#tally, .combo { font-variant-numeric: tabular-nums; }
+#toggle-fix, #copy, footer button { flex-shrink: 1; min-width: min(112px, 100%); max-width: 100%; }
+#copy { background: #e5f0e8; min-width: min(144px, 100%); flex-shrink: 0; }
+.repo-link, .text-button, summary, .select-proof { min-height: 44px; }
+summary { align-content: center; }
+summary:hover, summary:focus-visible { color: var(--green); text-decoration: underline; text-underline-offset: 4px; }
+summary:active { background: color-mix(in srgb, var(--green) 14%, transparent); }
+footer.wrap { gap: 8px; }
+footer.wrap p { flex: 1 1 55%; }
+#start p { max-width: 72ch; }
+.offline { display: block; margin-top: 8px; color: var(--green); font-size: var(--label); }
+.choice input::after { transition: transform 160ms ease-out; }
+.choice:hover, .combo:hover { transition: border-color 140ms ease-out; }
+button:active, a:active, .choice:active { filter: brightness(.92); }
+.choice:focus-within { outline: 2px solid #3285e4; outline-offset: -2px; }
+.choice input:focus-visible { outline-offset: 3px; }
+.combo[aria-pressed=true] .state { font-weight: 700; }
+.vertical { display: none; }
+#tally, #verdict, .ref, .sha, .text-button, .code-line, #patch-label, #patch, #details code, .block span { font-size: var(--label); }
+.stage .section-head { flex-wrap: wrap; }
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #0f1d1a; --ink: #edf7f1; --muted: #b8ccc1; --rule: #39554b;
+    --green: #a6e7aa; --red: #ffb2a4; --control: #819e8d;
+    scrollbar-color: #92aa9d var(--paper);
+  }
+  .mast { background: #11231f; border-bottom: 1px solid var(--rule); }
+  .panel { background: #192c26; }
+  .stage { border-color: #446459; }
+  .choice:has(:checked) { background: #233e30; border-color: #568261; }
+  .choice input:checked { border-color: #83ac88; }
+  .choice:hover, .combo:hover { border-color: #a8dcae; }
+  #explanation, .get-started p, #tally, .coverage { color: #c1d5cc; }
+  .combo[data-state=broken], .combo[data-state=conflict] { background: #4b302e; border-color: #d38375; }
+  .combo[data-state=partial] .state { color: #ffdb8f; }
+  .combo[aria-pressed=true] { border-color: var(--ink); }
+  .command { border: 1px solid var(--rule); }
+}
+@media (max-width: 1100px) {
+  .wrap { width: calc(100% - 48px); }
+  .stage { padding: 18px; }
+  #subsets { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .candidates { padding: 16px; }
+  #repair { gap: 10px; }
+}
+@media (min-width: 801px) and (max-width: 975px) {
+  .diagram { grid-template-columns: 28% 9% 26% 9% 28%; padding: 0 4px; }
+  #repair { align-items: start; flex-wrap: wrap; }
+  .workspace { grid-template-columns: 270px 1fr; gap: 12px; }
+}
+@media (max-width: 800px) {
+  :root { --title: 28px; --subhead: 22px; --copy: 17px; --label: 15px; }
+  .workspace { grid-template-columns: 1fr; gap: 14px; }
+  .wrap { width: calc(100% - 36px); }
+  .nav { min-height: 60px; }
+  .intro { padding: 20px 0; }
+  h1 { font-size: 36px; }
+  #queue { margin: 3px -4px 8px; gap: 8px; padding: 3px 4px; }
+  .choice { padding: 11px; min-height: 49px; }
+  .choice-text { display: flex; gap: 10px; align-items: center; }
+  .choice-text .ref { flex: none; max-width: 50%; }
+  .choice-text:has(.sha) { display: grid; align-content: start; gap: 2px; }
+  .choice-text:has(.sha) .ref { max-width: 100%; }
+  .change { margin: 0; font-size: var(--copy); text-wrap: pretty; }
+  .muted, .repo-link, .source, summary, footer.wrap { font-size: var(--label); }
+  .get-started p, #coverage, .block, #toggle-fix, #copy { font-size: var(--copy); }
+  .command code { font-size: var(--label); }
+  .section-head { gap: 8px; }
+  .combo { padding: 9px 3px; }
+  .matrix { padding: 14px 16px; }
+  .coverage { padding: 10px 16px; }
+  .diagram { min-height: 178px; }
+}
+@media (max-width: 640px) {
+  .wrap { width: calc(100% - 28px); }
+  .brand { font-size: 19px; gap: 7px; }
+  .brand svg { width: 28px; }
+  .nav-label { display: none; }
+  .repo-link { gap: 4px; }
+  .intro { padding: 16px 0 18px; }
+  .candidates { padding: 12px; }
+  .choice { gap: 5px; padding: 10px; }
+  .choice-text { gap: 7px; }
+  .stage { padding: 16px 12px; }
+  .stage .section-head { order: -2; }
+  #repair { order: -1; flex-direction: column; align-items: stretch; margin: 12px 0 8px; gap: 10px; }
+  #toggle-fix { width: 100%; }
+  #verdict { padding: 6px 9px; }
+  .diagram { margin: 8px 0; padding: 8px 0; grid-template-columns: 48% 4% 48%; grid-template-rows: auto 28px auto 24px auto; }
+  .block { font-size: var(--label); }
+  .join, .link { display: none; }
+  .vertical { display: block; width: 100%; height: 100%; grid-area: 2/1/3/4; }
+  .vertical.last { grid-row: 4; }
+  .date { grid-area: 1/3; }
+  .barrel, .client { justify-self: center; width: 58%; grid-area: 3/1/4/4; }
+  .client { grid-row: 5; }
+  .code-line { gap: 8px; padding: 10px; }
+  .matrix .section-head { align-items: start; flex-direction: column; gap: 4px; }
+  #subsets { margin-top: 7px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .combo { gap: 4px; min-height: 46px; }
+  .command { flex-direction: column; align-items: stretch; gap: 10px; }
+  footer.wrap { flex-wrap: wrap; padding-bottom: max(22px, env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .choice input { position: relative; transition: background-color 130ms ease-out; }
+  .choice input::before, .choice input::after {
+    content: ''; display: block; width: 15px; height: 15px; border-radius: 50%;
+    position: absolute; top: 3px; transition: opacity 130ms ease-out;
+  }
+  .choice input::before { left: 3px; background: #586b60; opacity: 1; }
+  .choice input::after, .choice input:checked::after { right: 3px; transform: none; opacity: 0; }
+  .choice input:checked::before { opacity: 0; }
+  .choice input:checked::after { opacity: 1; }
+}
+@media (forced-colors: active) {
+  .choice input { appearance: auto; }
+  .choice input::before, .choice input::after { display: none; }
+  .combo[aria-pressed=true] { outline: 2px solid Highlight; }
+}
+#selection-note { margin-top: 8px; }
+.plan { padding: 14px 22px 18px; margin-top: 18px; }
+.plan .section-head { flex-wrap: wrap; gap: 4px 12px; }
+#restore-queue[aria-disabled=true] { color: var(--muted); cursor: default; text-decoration: none; font-weight: 450; }
+#alternatives { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px,100%), 1fr)); gap: 12px; }
+#alternatives:not(:empty) { margin-top: 14px; }
+.alternative {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  min-height: 58px;
+  min-width: 0;
+  text-align: left;
+  border: 1px solid var(--control);
+  border-radius: 10px;
+}
+.option-text { min-width: 0; display: grid; gap: 2px; }
+.option-text strong { font-size: var(--copy); font-weight: 650; }
+.option-text span { font-size: var(--label); color: var(--muted); }
+.choice-marker { flex: none; width: 18px; height: 18px; border: 1.5px solid var(--control); border-radius: 50%; }
+.alternative:hover { background: color-mix(in srgb, var(--green) 6%, var(--paper)); border-color: var(--green); }
+.alternative[aria-pressed=true] {
+  border-color: var(--green);
+  background: color-mix(in srgb, var(--green) 12%, var(--paper));
+  box-shadow: 0 0 0 1px var(--green);
+}
+.alternative[aria-pressed=true] .choice-marker {
+  border-color: var(--green);
+  background: radial-gradient(circle at center, var(--green) 0 45%, transparent 49%);
+}
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 800px) {
+  .plan { padding: 12px 16px 16px; margin-top: 14px; }
+  #alternatives { gap: 9px; }
+  .alternative { padding: 10px 12px; }
+  .plan .section-head { align-items: center; }
+}
+@media (forced-colors: active) {
+  .alternative[aria-pressed=true] { outline: 2px solid Highlight; }
+  .alternative[aria-pressed=true] .choice-marker { background: Highlight; }
+}
+
+.response-link { margin-left: auto; min-height: 44px; align-content: center; text-decoration: none; font-size: 14px; font-weight: 550; }
+.response-link:not([hidden]) + .repo-link { margin-left: 24px; }
+.response-link:hover { color: var(--lime); }
+@media (max-width: 560px) {
+  .wide-only { display: none; }
+  .response-link:not([hidden]) + .repo-link { margin-left: 14px; }
+  .response-link, .repo-link { font-size: 15px; }
+  .nav { flex-wrap: wrap; column-gap: 4px; }
+}
+@media (max-width: 370px) {
+  .response-link:not([hidden]) + .repo-link { margin-left: 8px; }
+  .response-link:not([hidden]) + .repo-link svg { display: none; }
+  .brand { font-size: 17px; gap: 5px; }
+}
+
+.incident-page { padding-bottom: 4px; }
+.scope-row, .status-row, .legend, .signal .section-head, #signal-meta {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+.status-row > div { flex: 1 1 560px; min-width: 0; }
+#connection, #check-count, #repair-status, #signal-meta, #axis { font: 550 var(--label)/1.5 var(--mono); }
+#connection { color: var(--muted); }
+#connection[data-offline=true] { color: var(--red); }
+#next {
+  background: var(--lime); border: 1px solid #537347; padding: 12px 22px;
+  border-radius: 10px; font-weight: 650; min-height: 48px; color: #142823;
+}
+#next:hover { background: #d5ffb6; }
+#playback { margin-bottom: 22px; }
+#chapters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 9px; }
+#chapters button {
+  border: 1px solid var(--control); border-radius: 10px; min-height: 50px;
+  padding: 10px 14px; text-align: left; font-size: var(--copy); font-weight: 560;
+  display: flex; align-items: center; gap: 12px; background: transparent;
+}
+#chapters .step-number {
+  color: var(--green); font-family: var(--mono); font-size: var(--label);
+  line-height: 1.4; font-variant-numeric: tabular-nums;
+}
+#chapters button:hover { border-color: var(--green); background: color-mix(in srgb, var(--paper) 86%, var(--green)); }
+#chapters button[aria-pressed=true] {
+  color: #f9fff7; background: #1a4936; border-color: #79a88b;
+}
+#chapters button[aria-pressed=true] .step-number { color: var(--lime); }
+.ops-columns { display: grid; grid-template-columns: 1.32fr 1fr; gap: 18px; }
+.ops-columns > * { min-width: 0; }
+.signal, .candidate, .response, .activity { padding: 22px 24px; }
+.signal { background: #162c27; color: #fff; border-radius: 16px; display: flex; flex-direction: column; }
+#check-count { color: #cae2dc; }
+#signal-meta { margin-top: 9px; color: #c3f296; min-height: 28px; }
+.signal[data-failing=true] #signal-meta { color: #ffb6a6; }
+#chart { margin: 10px 0 8px; flex: 1; width: 100%; min-height: 130px; max-height: 210px; }
+#chart .guide { stroke: #496158; stroke-width: 1; stroke-dasharray: 4 6; vector-effect: non-scaling-stroke; }
+#chart .ok { fill: #b4f18a; }
+#chart .error { fill: #ff927c; }
+#chart .failure-mark { stroke: #50261d; stroke-width: 2; vector-effect: non-scaling-stroke; }
+#axis { font-size: var(--label); color: #c8dbd4; }
+.legend { margin-top: 13px; justify-content: flex-start; gap: 8px 22px; font-size: var(--label); color: #cfdfd7; }
+.legend span:first-child { color: #c3f296; }
+.legend span:nth-child(2) { color: #ffb6a6; }
+.legend span:last-child { margin-left: auto; }
+#evidence, #repairs, #incident-detail, #releases, #samples { min-width: 0; font-size: var(--copy); }
+#evidence p, #repairs p, #incident-detail p, #releases p, #samples p { max-width: 65ch; margin-top: 8px; }
+.candidate .key-value { font-family: var(--mono); font-size: clamp(20px, 2.1vw, 27px); font-weight: 640; letter-spacing: -.035em; }
+#evidence dl { margin: 14px 0 0; }
+#evidence dl div { display: grid; grid-template-columns: 42% 1fr; gap: 10px; padding: 7px 0; border-top: 1px solid var(--rule); }
+#evidence dt { color: var(--muted); }
+#evidence dd { margin: 0; font-weight: 560; text-align: right; }
+#repair-status { color: var(--green); }
+#repair-status[data-failed=true] { color: var(--red); }
+.response, .activity, .readings { margin-top: 18px; }
+#patch-preview { margin: auto 0; padding-top: 14px; font-size: var(--copy); }
+#patch-preview > code, #patch-preview p { color: #d8e9df; }
+#patch-preview p { margin-top: 13px; max-width: 56ch; }
+#patch-preview > code { font-size: var(--label); }
+.response .section-head, .activity .section-head { flex-wrap: wrap; }
+#repairs article + article { border-top: 1px solid var(--rule); margin-top: 16px; padding-top: 12px; }
+#patch-preview .diff { background: #10251e; padding: 14px 16px; border-radius: 10px; margin-top: 14px; }
+#patch-preview .diff code { color: #bdff96; display: block; font-size: var(--label); white-space: pre-wrap; }
+#patch-preview .diff code:first-child { color: #ffb4a8; margin-bottom: 6px; }
+#choose { color: var(--muted); font-size: var(--label); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; max-width: 100%; }
+#incident-choice { min-height: 44px; max-width: 100%; border: 1px solid var(--control); border-radius: 7px; padding: 6px 10px; background: var(--paper); color: var(--ink); font: inherit; }
+#incident-choice:focus-visible { outline: 3px solid #3285e4; outline-offset: 3px; }
+#releases, #samples, #repairs { max-height: 440px; overflow: auto; }
+.ops-row { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--rule); align-items: center; }
+.ops-row:last-child { border-bottom: none; padding-bottom: 0; }
+.ops-row time, .ops-row code { font-size: var(--label); font-variant-numeric: tabular-nums; }
+.ops-row strong { font-weight: 640; }
+.ops-row[data-marked=true] strong { color: var(--red); }
+.readings { padding: 8px 24px; }
+.readings[open] { padding-bottom: 20px; }
+.incident-page p, .incident-page span, .incident-page button, .incident-page code { overflow-wrap: anywhere; }
+@media (max-width: 900px) {
+  .ops-columns { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .signal, .candidate, .response, .activity { padding: 18px; }
+  #chapters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #chart { min-height: 140px; max-height: 170px; }
+  .ops-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+}
+@media (max-width: 640px) {
+  #next { width: 100%; }
+  .scope-row { gap: 6px 14px; }
+  .status-row { gap: 14px; }
+  .source { max-width: 100%; }
+  #chapters button { padding: 10px; gap: 7px; font-size: 16px; }
+  #playback { margin-bottom: 16px; }
+  .signal, .candidate, .response, .activity { padding: 16px; }
+  .scope-row, .signal .section-head { align-items: flex-start; }
+  #signal-meta { gap: 6px 12px; }
+  .legend { gap: 8px 12px; }
+  .legend span:last-child { margin-left: 0; }
+  #chart { min-height: 122px; }
+  .readings { padding: 8px 16px; }
+  .ops-row time { line-height: 1.4; }
+  .response, .activity, .readings { margin-top: 14px; }
+}
+@media (forced-colors: active) {
+  #chapters button[aria-pressed=true] { outline: 2px solid Highlight; }
+  #chart .ok { fill: CanvasText; }
+  #chart .error { fill: Highlight; }
+}
+</style>
+</head>
+<body>
+  <header class="mast">
+    <div class="wrap nav">
+      <div class="brand">
+        <svg width="32" height="32" viewBox="0 0 36 36" aria-hidden="true">
+          <rect width="36" height="36" rx="9" fill="#bdff83"/>
+          <path d="M9 8v5q0 5 5 5h8q5 0 5 5v5M9 28v-5q0-5 5-5h8q5 0 5-5V8" stroke="#152824" stroke-linecap="round" stroke-width="3.6" fill="none"/>
+        </svg>
+        MergeCue
+      </div>
+      <span class="nav-label">Incident history</span>
+      <a class="repo-link" href="https://jinseokim-a.github.io/mergecue/" rel="noopener noreferrer">PR rehearsal ↗</a>
+    </div>
+  </header>
+  <main class="wrap incident-page">
+    <noscript>Enable JavaScript to read the timeline or use the CLI text report.</noscript>
+    <div class="intro">
+      <div class="scope-row">
+        <span class="source" id="scope"></span><span id="connection" role="status"></span>
+      </div>
+      <div class="status-row">
+        <div aria-live="polite" aria-atomic="true">
+          <h1 id="headline"></h1>
+          <p id="explanation"></p>
+        </div>
+        <button id="next" type="button" hidden></button>
+      </div>
+    </div>
+    <div id="playback" hidden>
+      <div id="chapters" role="group" aria-label="Choose an example stage"></div>
+      <p class="muted">Simulated health checks and a recorded edit. This replay never calls an AI provider.</p>
+    </div>
+    <div class="ops-columns">
+      <section class="signal" aria-labelledby="signal-title">
+        <div class="section-head">
+          <h2 id="signal-title">Health checks</h2>
+          <span id="check-count"></span>
+        </div>
+        <div id="signal-meta"></div>
+        <div id="patch-preview" hidden></div>
+        <svg id="chart" viewBox="0 0 600 144" role="img" aria-label="No readings" preserveAspectRatio="none"></svg>
+        <div id="axis" class="scope-row"></div>
+        <div class="legend" id="legend"><span>✓ Healthy</span><span>× Failed</span><span>Height = latency</span></div>
+      </section>
+      <section class="panel candidate" aria-labelledby="match-title">
+        <h2 id="match-title">Deployment evidence</h2>
+        <div id="evidence"></div>
+      </section>
+    </div>
+    <section class="panel response" aria-labelledby="repair-title">
+      <div class="section-head">
+        <h2 id="repair-title">AI repair</h2><span id="repair-status"></span>
+      </div>
+      <div id="repairs"></div>
+    </section>
+    <section class="panel activity" aria-labelledby="incident-title">
+      <div class="section-head">
+        <h2 id="incident-title">Incident history</h2>
+        <label id="choose" hidden>View incident <select id="incident-choice"></select></label>
+      </div>
+      <div id="incident-detail"></div>
+    </section>
+    <section class="panel activity" aria-labelledby="release-title">
+      <h2 id="release-title">Deployment history</h2>
+      <div id="releases"></div>
+    </section>
+    <details class="panel readings">
+      <summary>Inspect individual checks</summary>
+      <div id="samples"></div>
+    </details>
+  </main>
+  <footer class="wrap">
+    <p>All times UTC · A deployment match alone cannot establish the cause.</p>
+    <button type="button" id="save" class="text-button">Download JSON ↓</button>
+  </footer>
+  <script type="application/json" id="payload">{"state":{"schemaVersion":1,"service":"invoices","environment":"production","status":"healthy","failureStreak":0,"successStreak":2,"deployments":[{"service":"invoices","environment":"production","id":"release-v1.4.0","version":"v1.4.0","sha":"26512d00d8d8078dcd4f86bccd9193a077c4e20b","at":1798621200000,"source":"manual"},{"service":"invoices","environment":"production","id":"release-v1.4.1","version":"v1.4.1","sha":"f2ab2fb763b5e330f938313a5280e792dd7c5282","at":1798621500000,"source":"manual"},{"service":"invoices","environment":"production","id":"release-v1.4.2","version":"v1.4.2","sha":"48613ec0fae2f8efb48d5d7978db0238affa03ef","at":1798621560000,"source":"manual"}],"incidents":[{"id":"incident-1798621510000","startedAt":1798621510000,"version":"v1.4.1","openedAt":1798621530000,"resolvedAt":1798621580000,"failures":3,"attribution":{"kind":"version","deploymentId":"release-v1.4.1","ageMs":10000,"reason":"Failing probe version matches the release or commit."}}],"samples":[{"at":1798621440000,"status":200,"ok":true,"latencyMs":39,"version":"v1.4.0","error":null},{"at":1798621450000,"status":200,"ok":true,"latencyMs":55,"version":"v1.4.0","error":null},{"at":1798621460000,"status":200,"ok":true,"latencyMs":42,"version":"v1.4.0","error":null},{"at":1798621470000,"status":200,"ok":true,"latencyMs":46,"version":"v1.4.0","error":null},{"at":1798621480000,"status":200,"ok":true,"latencyMs":50,"version":"v1.4.0","error":null},{"at":1798621490000,"status":200,"ok":true,"latencyMs":38,"version":"v1.4.0","error":null},{"at":1798621510000,"status":503,"ok":false,"latencyMs":183,"version":"v1.4.1","error":"http"},{"at":1798621520000,"status":503,"ok":false,"latencyMs":252,"version":"v1.4.1","error":"http"},{"at":1798621530000,"status":503,"ok":false,"latencyMs":211,"version":"v1.4.1","error":"http"},{"at":1798621570000,"status":200,"ok":true,"latencyMs":49,"version":"v1.4.2","error":null},{"at":1798621580000,"status":200,"ok":true,"latencyMs":41,"version":"v1.4.2","error":null}],"repairs":[{"id":"fix-demo","at":1798621550000,"incidentId":"incident-1798621510000","deploymentId":"release-v1.4.1","status":"verified","model":"example-replay","file":"src/invoice.mjs","reason":"Import check passed after repair. 1 error before, 0 after. Runtime untested."}]},"replay":{"frames":[{"label":"Healthy","state":{"schemaVersion":1,"service":"invoices","environment":"production","status":"healthy","failureStreak":0,"successStreak":6,"deployments":[{"service":"invoices","environment":"production","id":"release-v1.4.0","version":"v1.4.0","sha":"26512d00d8d8078dcd4f86bccd9193a077c4e20b","at":1798621200000,"source":"manual"}],"incidents":[],"samples":[{"at":1798621440000,"status":200,"ok":true,"latencyMs":39,"version":"v1.4.0","error":null},{"at":1798621450000,"status":200,"ok":true,"latencyMs":55,"version":"v1.4.0","error":null},{"at":1798621460000,"status":200,"ok":true,"latencyMs":42,"version":"v1.4.0","error":null},{"at":1798621470000,"status":200,"ok":true,"latencyMs":46,"version":"v1.4.0","error":null},{"at":1798621480000,"status":200,"ok":true,"latencyMs":50,"version":"v1.4.0","error":null},{"at":1798621490000,"status":200,"ok":true,"latencyMs":38,"version":"v1.4.0","error":null}],"repairs":[]}},{"label":"Incident","state":{"schemaVersion":1,"service":"invoices","environment":"production","status":"incident","failureStreak":3,"successStreak":0,"deployments":[{"service":"invoices","environment":"production","id":"release-v1.4.0","version":"v1.4.0","sha":"26512d00d8d8078dcd4f86bccd9193a077c4e20b","at":1798621200000,"source":"manual"},{"service":"invoices","environment":"production","id":"release-v1.4.1","version":"v1.4.1","sha":"f2ab2fb763b5e330f938313a5280e792dd7c5282","at":1798621500000,"source":"manual"}],"incidents":[{"id":"incident-1798621510000","startedAt":1798621510000,"version":"v1.4.1","openedAt":1798621530000,"resolvedAt":null,"failures":3,"attribution":{"kind":"version","deploymentId":"release-v1.4.1","ageMs":10000,"reason":"Failing probe version matches the release or commit."}}],"samples":[{"at":1798621440000,"status":200,"ok":true,"latencyMs":39,"version":"v1.4.0","error":null},{"at":1798621450000,"status":200,"ok":true,"latencyMs":55,"version":"v1.4.0","error":null},{"at":1798621460000,"status":200,"ok":true,"latencyMs":42,"version":"v1.4.0","error":null},{"at":1798621470000,"status":200,"ok":true,"latencyMs":46,"version":"v1.4.0","error":null},{"at":1798621480000,"status":200,"ok":true,"latencyMs":50,"version":"v1.4.0","error":null},{"at":1798621490000,"status":200,"ok":true,"latencyMs":38,"version":"v1.4.0","error":null},{"at":1798621510000,"status":503,"ok":false,"latencyMs":183,"version":"v1.4.1","error":"http"},{"at":1798621520000,"status":503,"ok":false,"latencyMs":252,"version":"v1.4.1","error":"http"},{"at":1798621530000,"status":503,"ok":false,"latencyMs":211,"version":"v1.4.1","error":"http"}],"repairs":[]}},{"label":"Verified patch","state":{"schemaVersion":1,"service":"invoices","environment":"production","status":"incident","failureStreak":3,"successStreak":0,"deployments":[{"service":"invoices","environment":"production","id":"release-v1.4.0","version":"v1.4.0","sha":"26512d00d8d8078dcd4f86bccd9193a077c4e20b","at":1798621200000,"source":"manual"},{"service":"invoices","environment":"production","id":"release-v1.4.1","version":"v1.4.1","sha":"f2ab2fb763b5e330f938313a5280e792dd7c5282","at":1798621500000,"source":"manual"}],"incidents":[{"id":"incident-1798621510000","startedAt":1798621510000,"version":"v1.4.1","openedAt":1798621530000,"resolvedAt":null,"failures":3,"attribution":{"kind":"version","deploymentId":"release-v1.4.1","ageMs":10000,"reason":"Failing probe version matches the release or commit."}}],"samples":[{"at":1798621440000,"status":200,"ok":true,"latencyMs":39,"version":"v1.4.0","error":null},{"at":1798621450000,"status":200,"ok":true,"latencyMs":55,"version":"v1.4.0","error":null},{"at":1798621460000,"status":200,"ok":true,"latencyMs":42,"version":"v1.4.0","error":null},{"at":1798621470000,"status":200,"ok":true,"latencyMs":46,"version":"v1.4.0","error":null},{"at":1798621480000,"status":200,"ok":true,"latencyMs":50,"version":"v1.4.0","error":null},{"at":1798621490000,"status":200,"ok":true,"latencyMs":38,"version":"v1.4.0","error":null},{"at":1798621510000,"status":503,"ok":false,"latencyMs":183,"version":"v1.4.1","error":"http"},{"at":1798621520000,"status":503,"ok":false,"latencyMs":252,"version":"v1.4.1","error":"http"},{"at":1798621530000,"status":503,"ok":false,"latencyMs":211,"version":"v1.4.1","error":"http"}],"repairs":[{"id":"fix-demo","at":1798621550000,"incidentId":"incident-1798621510000","deploymentId":"release-v1.4.1","status":"verified","model":"example-replay","file":"src/invoice.mjs","reason":"Import check passed after repair. 1 error before, 0 after. Runtime untested."}]}},{"label":"Recovered","state":{"schemaVersion":1,"service":"invoices","environment":"production","status":"healthy","failureStreak":0,"successStreak":2,"deployments":[{"service":"invoices","environment":"production","id":"release-v1.4.0","version":"v1.4.0","sha":"26512d00d8d8078dcd4f86bccd9193a077c4e20b","at":1798621200000,"source":"manual"},{"service":"invoices","environment":"production","id":"release-v1.4.1","version":"v1.4.1","sha":"f2ab2fb763b5e330f938313a5280e792dd7c5282","at":1798621500000,"source":"manual"},{"service":"invoices","environment":"production","id":"release-v1.4.2","version":"v1.4.2","sha":"48613ec0fae2f8efb48d5d7978db0238affa03ef","at":1798621560000,"source":"manual"}],"incidents":[{"id":"incident-1798621510000","startedAt":1798621510000,"version":"v1.4.1","openedAt":1798621530000,"resolvedAt":1798621580000,"failures":3,"attribution":{"kind":"version","deploymentId":"release-v1.4.1","ageMs":10000,"reason":"Failing probe version matches the release or commit."}}],"samples":[{"at":1798621440000,"status":200,"ok":true,"latencyMs":39,"version":"v1.4.0","error":null},{"at":1798621450000,"status":200,"ok":true,"latencyMs":55,"version":"v1.4.0","error":null},{"at":1798621460000,"status":200,"ok":true,"latencyMs":42,"version":"v1.4.0","error":null},{"at":1798621470000,"status":200,"ok":true,"latencyMs":46,"version":"v1.4.0","error":null},{"at":1798621480000,"status":200,"ok":true,"latencyMs":50,"version":"v1.4.0","error":null},{"at":1798621490000,"status":200,"ok":true,"latencyMs":38,"version":"v1.4.0","error":null},{"at":1798621510000,"status":503,"ok":false,"latencyMs":183,"version":"v1.4.1","error":"http"},{"at":1798621520000,"status":503,"ok":false,"latencyMs":252,"version":"v1.4.1","error":"http"},{"at":1798621530000,"status":503,"ok":false,"latencyMs":211,"version":"v1.4.1","error":"http"},{"at":1798621570000,"status":200,"ok":true,"latencyMs":49,"version":"v1.4.2","error":null},{"at":1798621580000,"status":200,"ok":true,"latencyMs":41,"version":"v1.4.2","error":null}],"repairs":[{"id":"fix-demo","at":1798621550000,"incidentId":"incident-1798621510000","deploymentId":"release-v1.4.1","status":"verified","model":"example-replay","file":"src/invoice.mjs","reason":"Import check passed after repair. 1 error before, 0 after. Runtime untested."}]}}],"edit":{"before":"import { format } from './money.mjs';","after":"import { formatCents as format } from './money.mjs';"}},"live":false}</script>
+  <script>'use strict';
+
+const el = id => document.getElementById(id);
+const { state: saved, replay, live } = JSON.parse(el('payload').textContent);
+let frame = 1;
+let selectedId = '';
+let state = replay ? replay.frames[frame].state : saved;
+const title = { unknown: 'Waiting for checks', healthy: 'Service healthy', degraded: 'Health check failed',
+  incident: 'Incident open', recovering: 'Recovery in progress' };
+const stageActions = ['See the incident', 'Inspect the fix', 'Check recovery', 'Replay from start'];
+const repairNames = { pending: 'Verifying', applied: 'Local branch created', verified: 'Patch verified', failed: 'Verification stopped' };
+const timestamp = ms => new Date(ms).toISOString().replace('T', ' ').slice(0, 19);
+const time = ms => timestamp(ms).slice(11);
+const elapsed = ms => ms < 1000 ? ms + ' ms' : ms < 60000 ? Math.floor(ms / 1000) + ' s'
+  : ms < 3600000 ? Math.floor(ms / 60000) + ' min' : (ms / 3600000).toFixed(1) + ' h';
+function node(tag, text, className) {
+  const n = document.createElement(tag);
+  if (text !== undefined) n.textContent = text;
+  if (className) n.className = className;
+  return n;
+}
+function field(label, value) {
+  const item = node('div');
+  item.append(node('dt', label), node('dd', value));
+  return item;
+}
+function row(values, marked = false) {
+  const item = node('div', undefined, 'ops-row');
+  item.dataset.marked = String(marked);
+  item.append(...values);
+  return item;
+}
+function when(ms) {
+  const n = node('time', timestamp(ms));
+  n.dateTime = new Date(ms).toISOString();
+  return n;
+}
+
+function health() {
+  const { samples, status } = state;
+  const last = samples.at(-1);
+  const failures = samples.filter(s => !s.ok).length;
+  const recovered = status === 'healthy' && state.incidents.length;
+  const inspectingFix = Boolean(replay && frame === 2);
+  el('signal-title').textContent = inspectingFix ? 'Verified import edit' : 'Health checks';
+  el('patch-preview').hidden = !inspectingFix;
+  for (const id of ['check-count', 'signal-meta', 'axis', 'legend']) el(id).hidden = inspectingFix;
+  if (inspectingFix) {
+    const diff = node('div', undefined, 'diff');
+    diff.append(node('code', '− ' + replay.edit.before), node('code', '+ ' + replay.edit.after));
+    el('patch-preview').replaceChildren(node('code', state.repairs[0].file), diff,
+      node('p', 'The alias keeps the original name used by the invoice.'));
+  } else el('patch-preview').replaceChildren();
+  el('headline').textContent = inspectingFix ? 'Patch verified' : recovered ? 'Service recovered' : title[status];
+  const subtitle = {
+    unknown: 'Start a watch to collect health checks for this service.',
+    healthy: recovered ? 'Healthy responses closed the incident. The original deployment match is preserved.' :
+      'The latest probe passed. New failed checks will appear here.',
+    degraded: 'The last probe failed. Waiting for the configured number of consecutive failures.',
+    incident: 'Consecutive checks failed. Review the deployment match and verification status below.',
+    recovering: 'The service responded successfully. More consecutive passes are required to close the incident.',
+  };
+  el('explanation').textContent = inspectingFix
+    ? 'The import check passes. The incident stays open until the service responds successfully.'
+    : subtitle[status];
+  el('check-count').textContent = samples.length + (samples.length === 1 ? ' sample' : ' samples');
+  el('signal-meta').replaceChildren(node('span', last
+    ? (last.status ? 'HTTP ' + last.status : last.error === 'network' ? 'Network error' : 'Timed out') + ' · ' + last.latencyMs + ' ms'
+    : 'No samples'), node('span', failures + ' failed'));
+  document.querySelector('.signal').dataset.failing = String(last && !last.ok);
+  el('axis').replaceChildren(...(last ? [node('span', time(samples[0].at)), node('span', time(last.at))] : []));
+  const chart = el('chart');
+  chart.replaceChildren();
+  chart.toggleAttribute('hidden', !last || inspectingFix);
+  chart.setAttribute('aria-label', `${samples.length} recent health checks in order. ${failures} failed. See individual checks for exact readings.`);
+  const add = (type, attrs) => {
+    const child = document.createElementNS('http://www.w3.org/2000/svg', type);
+    for (const [key, value] of Object.entries(attrs)) child.setAttribute(key, value);
+    chart.append(child);
+    return child;
+  };
+  for (const y of [10, 75, 140]) add('path', { d: 'M0 ' + y + 'H600', class: 'guide' });
+  const max = Math.max(1, ...samples.map(s => s.latencyMs));
+  const step = 600 / Math.max(samples.length, 9);
+  const readings = [];
+  for (const [i, s] of samples.entries()) {
+    const h = Math.max(10, 130 * s.latencyMs / max);
+    const x = (i + 0.5) * step;
+    const width = Math.min(44, step * 0.72);
+    const marker = add('rect', { x: x - width / 2, y: 140 - h, width, height: h,
+      rx: Math.min(5, width / 3), class: s.ok ? 'ok' : 'error' });
+    const tooltip = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+    tooltip.textContent = `${time(s.at)} · ${s.status ?? s.error} · ${s.latencyMs} ms`;
+    marker.append(tooltip);
+    if (!s.ok) {
+      const y = 140 - h / 2;
+      const a = Math.min(width / 4, h / 4, 6);
+      add('path', { d: `M${x - a} ${y - a}l${a * 2} ${a * 2}M${x + a} ${y - a}l${-2 * a} ${a * 2}`, class: 'failure-mark' });
+    }
+    readings.push(row([when(s.at), node('strong', (s.ok ? '✓ ' : '× ') + (s.status ?? s.error)),
+      node('span', s.latencyMs + ' ms'), node('code', s.version ?? 'No version')], !s.ok));
+  }
+  el('samples').replaceChildren(...(readings.length ? readings.reverse() : [node('p', 'No checks recorded.')]));
+}
+
+function inspectIncident() {
+  const incident = state.incidents.find(i => i.id === selectedId) ?? state.incidents.at(-1);
+  const match = incident?.attribution;
+  const deployment = state.deployments.find(d => d.id === match?.deploymentId);
+  const detail = el('incident-detail');
+  detail.replaceChildren();
+  if (incident) {
+    const end = incident.resolvedAt;
+    detail.append(node('p', incident.id),
+      node('p', 'First failure ' + timestamp(incident.startedAt) + ' · Opened ' + timestamp(incident.openedAt)),
+      node('p', (end === null ? 'Open' : 'Resolved ' + timestamp(end) + ' after ' + elapsed(end - incident.startedAt)) +
+        ' · ' + incident.failures + ' failed checks'));
+  } else detail.append(node('p', 'No incidents recorded.'));
+  const evidence = el('evidence');
+  evidence.replaceChildren();
+  if (deployment) {
+    const caption = match.kind === 'version' ? 'Version match' : 'Timing only';
+    const table = node('dl');
+    table.append(field('Environment', state.environment),
+      field('Probe version', incident.version ?? 'Unavailable'),
+      field('Commit', deployment.sha.slice(0, 12)),
+      field('Before failure', elapsed(match.ageMs)));
+    evidence.append(node('p', deployment.version, 'key-value'), node('p', caption + ' · ' + timestamp(deployment.at)), table);
+    if (match.kind === 'recent') evidence.append(node('p', 'Timing alone cannot authorize a repair.'));
+  } else {
+    evidence.append(node('p', incident ? 'No reliable match' : 'No incident to match', 'key-value'),
+      node('p', match?.reason ?? 'Record releases and return a version header on failed health checks.'));
+  }
+  const deployments = state.deployments.toReversed().map(d => {
+    const marked = d.id === deployment?.id;
+    const commit = node('code', d.sha.slice(0, 12));
+    commit.title = d.sha;
+    return row([when(d.at), node('strong', d.version), commit, node('span', marked ? '↳ Candidate' :
+      d.source === 'github' ? 'GitHub' : 'Recorded')], marked);
+  });
+  el('releases').replaceChildren(...(deployments.length ? deployments : [node('p', 'Use mergecue deploy to record a successful release.')]));
+  const fixes = state.repairs.filter(r => r.incidentId === incident?.id).reverse();
+  const target = el('repairs');
+  target.replaceChildren();
+  const latest = fixes[0];
+  const status = el('repair-status');
+  status.textContent = latest ? repairNames[latest.status] : 'No patch';
+  status.dataset.failed = String(latest?.status === 'failed');
+  if (!latest) {
+    const eligible = match?.kind === 'version' && incident.resolvedAt === null && state.status === 'incident';
+    target.append(node('p', eligible ? (replay ? 'Open the recorded fix to see how the failing import was checked.' :
+      'An exact version matched. Choose a source file with mergecue repair to check a proposed fix.') :
+      'A repair requires an active failure and an exact version match.'));
+  }
+  for (const fix of fixes) {
+    const item = node('article');
+    item.append(node('p', timestamp(fix.at) + ' · ' + (replay ? 'Recorded example' : fix.model) + ' · ' + repairNames[fix.status]),
+      node('p', fix.file), node('p', fix.reason));
+    if (fix.status === 'failed') {
+      item.append(node('p', 'Check the failing test or import and the selected file. Retry mergecue repair once the cause is understood.'));
+    }
+    if (fix.status === 'applied') item.append(node('p', 'Branch  mergecue/' + fix.id));
+    if (!replay) item.append(node('p', 'Repair ID  ' + fix.id));
+    target.append(item);
+  }
+}
+
+function render() {
+  el('scope').textContent = state.service + ' / ' + state.environment;
+  const picker = el('incident-choice');
+  el('choose').hidden = state.incidents.length < 2;
+  if (!state.incidents.some(i => i.id === selectedId)) selectedId = '';
+  const choices = state.incidents.map(i => i.id + (i.resolvedAt === null ? ' open' : ' closed')).join('|');
+  if (picker.dataset.version !== choices) {
+    picker.dataset.version = choices;
+    picker.replaceChildren(...state.incidents.toReversed().map(i => {
+      const option = node('option', timestamp(i.startedAt) + (i.resolvedAt === null ? ' · open' : ' · closed'));
+      option.value = i.id;
+      return option;
+    }));
+  }
+  picker.value = selectedId || state.incidents.at(-1)?.id || '';
+  health();
+  inspectIncident();
+}
+el('incident-choice').addEventListener('change', e => {
+  selectedId = e.target.value;
+  inspectIncident();
+});
+
+function jump(index) {
+  const switchingView = (frame === 2) !== (index === 2);
+  frame = index;
+  state = replay.frames[frame].state;
+  selectedId = '';
+  [...el('chapters').children].forEach((button, i) => {
+    button.setAttribute('aria-pressed', String(i === frame));
+    button.firstChild.textContent = i === frame ? '✓' : String(i + 1);
+  });
+  el('next').textContent = stageActions[frame] + ' →';
+  render();
+  if (switchingView) {
+    const panel = frame === 2 ? el('patch-preview') : el('chart');
+    for (const animation of panel.getAnimations()) animation.cancel();
+    panel.animate([{ opacity: 0.75 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' });
+  }
+}
+el('save').addEventListener('click', () => {
+  const link = node('a');
+  const url = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2) + '\n'], { type: 'application/json' }));
+  link.href = url;
+  link.download = 'mergecue-incident.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+const connection = el('connection');
+if (replay) {
+  connection.textContent = 'Offline replay';
+  el('playback').hidden = el('next').hidden = false;
+  for (const [i, chapter] of replay.frames.entries()) {
+    const button = node('button');
+    button.type = 'button';
+    button.append(node('span', String(i + 1), 'step-number'), node('span', chapter.label));
+    button.addEventListener('click', () => jump(i));
+    el('chapters').append(button);
+  }
+  el('next').addEventListener('click', () => jump((frame + 1) % replay.frames.length));
+  jump(frame);
+} else {
+  connection.textContent = live ? 'Connecting' : 'Saved report';
+  render();
+}
+
+if (live) {
+  let previous = JSON.stringify(state);
+  async function refresh() {
+    try {
+      const res = await fetch('state.json', { cache: 'no-store', signal: AbortSignal.timeout(4000), redirect: 'error' });
+      if (!res.ok) throw new Error('Unavailable');
+      const next = await res.json();
+      const key = JSON.stringify(next);
+      if (key !== previous) {
+        state = next;
+        render();
+        previous = key;
+      }
+      connection.textContent = 'Live · ' + time(Date.now());
+      connection.dataset.offline = 'false';
+    } catch {
+      connection.textContent = 'Disconnected · showing last snapshot';
+      connection.dataset.offline = 'true';
+    } finally { setTimeout(refresh, 1000); }
+  }
+  refresh();
+}
+</script>
+</body>
+</html>

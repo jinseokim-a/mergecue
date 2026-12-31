@@ -1,7 +1,7 @@
 {
   "name": "mergecue",
-  "version": "0.2.0",
-  "description": "Find pull requests that merge cleanly and break JavaScript or TypeScript imports together.",
+  "version": "0.3.0",
+  "description": "Rehearse pull requests, correlate HTTP incidents with deployments and verify single-file repairs.",
   "type": "module",
   "license": "MIT",
   "bin": {
@@ -22,7 +22,7 @@
     "check": "node scripts/check.mjs",
     "build:demo": "node scripts/site.mjs",
     "pack:release": "node scripts/pack.mjs",
-    "test:browser": "node scripts/check-browser.mjs"
+    "test:browser": "node scripts/check-browser.mjs && node scripts/check-ops-browser.mjs"
   },
   "keywords": [
     "git",
@@ -31,7 +31,9 @@
     "merge-queue",
     "esm",
     "typescript",
-    "code-review"
+    "code-review",
+    "incident-response",
+    "health-checks"
   ],
   "dependencies": {
     "@babel/parser": "7.29.21"

@@ -312,3 +312,18 @@ button:active, a:active, .choice:active { filter: brightness(.92); }
   .alternative[aria-pressed=true] { outline: 2px solid Highlight; }
   .alternative[aria-pressed=true] .choice-marker { background: Highlight; }
 }
+
+.response-link { margin-left: auto; min-height: 44px; align-content: center; text-decoration: none; font-size: 14px; font-weight: 550; }
+.response-link:not([hidden]) + .repo-link { margin-left: 24px; }
+.response-link:hover { color: var(--lime); }
+@media (max-width: 560px) {
+  .wide-only { display: none; }
+  .response-link:not([hidden]) + .repo-link { margin-left: 14px; }
+  .response-link, .repo-link { font-size: 15px; }
+  .nav { flex-wrap: wrap; column-gap: 4px; }
+}
+@media (max-width: 370px) {
+  .response-link:not([hidden]) + .repo-link { margin-left: 8px; }
+  .response-link:not([hidden]) + .repo-link svg { display: none; }
+  .brand { font-size: 17px; gap: 5px; }
+}

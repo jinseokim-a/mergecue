@@ -87,6 +87,7 @@ function setupQueue() {
     byId('plan-live').textContent = 'Showing the full queue.';
   });
   if (!demo) return;
+  byId('show-incidents').hidden = false;
   byId('command').textContent = 'npx --yes github:jinseokim-a/mergecue#v' + version +
     ' github OWNER/REPO --open --plan --html report.html';
   byId('diagram').hidden = byId('repair').hidden = byId('start').hidden = false;

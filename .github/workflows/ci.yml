@@ -34,7 +34,16 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run check
       - run: node scripts/site.mjs --check
+      - name: Load the pinned Node image for isolated regression tests
+        if: matrix.node == 24 && matrix.os == 'ubuntu-latest'
+        shell: bash
+        run: |
+          image=node@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
+          docker pull "$image"
+          docker tag "$image" node:24-bookworm-slim
       - run: npm test
+        env:
+          MERGECUE_DOCKER_TEST: ${{ matrix.node == 24 && matrix.os == 'ubuntu-latest' && '1' || '0' }}
       - name: Test the offline report in desktop and mobile Chrome
         if: matrix.node == 24 && matrix.os == 'ubuntu-latest'
         run: npm run test:browser
@@ -65,6 +74,9 @@ jobs:
           test ! -e node_modules/playwright-core
           test ! -e node_modules/mergecue/node_modules/playwright-core
           node_modules/.bin/mergecue demo --fixed
+          node_modules/.bin/mergecue demo --incident --format json --html incident.html > incident.json
+          node -e "const r = require('./incident.json'); if (r.frames[2].state.status !== 'incident' || r.frames[3].state.status !== 'healthy') process.exit(1)"
+          cmp incident.html "$GITHUB_WORKSPACE/docs/incidents.html"
           test -s demo.html
   action:
     name: Verify composite action

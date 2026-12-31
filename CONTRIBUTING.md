@@ -29,7 +29,13 @@ Send a focused pull request explaining the behavior and the checks you ran. Do n
 
 ## Reproduce a release archive
 
-Run `npm ci --ignore-scripts`, `npm run check`, `npm test` and `node scripts/site.mjs --check`. Then run `npm run pack:release`. The generated archive bundles runtime dependencies only. Verify it from a separate empty directory using `npm install --offline --ignore-scripts /path/to/mergecue-0.2.0.tgz`.
+Run `npm ci --ignore-scripts`, `npm run check`, `npm test` and `node scripts/site.mjs --check`. Then run `npm run pack:release`. The generated archive bundles runtime dependencies only. Verify it from a separate empty directory using `npm install --offline --ignore-scripts /path/to/mergecue-0.3.0.tgz`.
+
+## Incident tests
+
+The ordinary test suite contacts only loopback fixtures and local Git repositories. The provider tests use a fixture adapter and synthetic input. The real Docker tests are opt-in. With a trusted local Docker daemon and the official `node:24-bookworm-slim` image already available, run `MERGECUE_DOCKER_TEST=1 npm test`. Linux CI loads the pinned image and runs these tests. Do not pass personal service state, secrets or deployment payloads to tests.
+
+Regenerate both HTML files with `npm run build:demo`. Test the four incident stages, failed and uncertain evidence, long labels, and disconnect behavior before a release.
 
 ## Good first contributions
 

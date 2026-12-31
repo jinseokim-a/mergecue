@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util';
-import { lstatSync, readFileSync, writeFileSync, renameSync, rmSync, mkdtempSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { writeHtml } from './report-file.mjs';
 import { createDemo } from './demo.mjs';
 import { render, printable } from './output.mjs';
 
@@ -10,6 +10,13 @@ const help = `MergeCue · Find pull requests that break imports together
   mergecue check --base REF REF...           Use committed refs from a local Git repository
   mergecue github OWNER/REPO NUMBER...       Rehearse selected GitHub PRs in order
   mergecue github OWNER/REPO --open           Find the oldest open, non-draft PRs
+
+Incident response
+  mergecue deploy --help                      Record or import successful releases
+  mergecue watch --help                       Detect outages from a live HTTP health check
+  mergecue report --help                      Review incident and deployment history
+  mergecue repair --help                      Verify an AI change in an isolated copy
+  mergecue demo --incident --html lab.html    Replay a sample incident offline
 
 Options
   --base REF               Required for check, optional target branch for --open
@@ -69,28 +76,6 @@ export function parse(argv) {
   return { command, args, ...values };
 }
 
-function writeHtml(target, html, force) {
-  const path = resolve(target);
-  if (!force) {
-    try { writeFileSync(path, html, { flag: 'wx', mode: 0o600 }); }
-    catch (err) {
-      if (err.code === 'EEXIST') throw new Error(`${target} already exists. Use --force to replace the report.`);
-      throw err;
-    }
-    return;
-  }
-  const current = lstatSync(path, { throwIfNoEntry: false });
-  if (current && !current.isFile()) throw new Error('Refusing to replace a non-regular file.');
-  const scratch = mkdtempSync(join(dirname(path), '.mergecue-'));
-  try {
-    const temporary = join(scratch, 'report.html');
-    writeFileSync(temporary, html, { mode: 0o600 });
-    renameSync(temporary, path);
-  } finally {
-    rmSync(scratch, { recursive: true, force: true });
-  }
-}
-
 async function getInput(options) {
   const { command, args, repo, base, fixed } = options;
   if (command === 'check') return { cwd: repo ?? process.cwd(), base, refs: args };
@@ -144,6 +129,11 @@ export async function run(options) {
 }
 
 export async function main(argv) {
+  if (['deploy', 'watch', 'report', 'repair'].includes(argv[0]) ||
+      (argv[0] === 'demo' && argv.includes('--incident'))) {
+    const { runOps } = await import('./ops/commands.mjs');
+    return runOps(argv);
+  }
   const options = parse(argv);
   if (options.help) { process.stdout.write(help); return 0; }
   if (options.version) {

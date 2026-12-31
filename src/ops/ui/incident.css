@@ -1,0 +1,106 @@
+.incident-page { padding-bottom: 4px; }
+.scope-row, .status-row, .legend, .signal .section-head, #signal-meta {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+.status-row > div { flex: 1 1 560px; min-width: 0; }
+#connection, #check-count, #repair-status, #signal-meta, #axis { font: 550 var(--label)/1.5 var(--mono); }
+#connection { color: var(--muted); }
+#connection[data-offline=true] { color: var(--red); }
+#next {
+  background: var(--lime); border: 1px solid #537347; padding: 12px 22px;
+  border-radius: 10px; font-weight: 650; min-height: 48px; color: #142823;
+}
+#next:hover { background: #d5ffb6; }
+#playback { margin-bottom: 22px; }
+#chapters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 9px; }
+#chapters button {
+  border: 1px solid var(--control); border-radius: 10px; min-height: 50px;
+  padding: 10px 14px; text-align: left; font-size: var(--copy); font-weight: 560;
+  display: flex; align-items: center; gap: 12px; background: transparent;
+}
+#chapters .step-number {
+  color: var(--green); font-family: var(--mono); font-size: var(--label);
+  line-height: 1.4; font-variant-numeric: tabular-nums;
+}
+#chapters button:hover { border-color: var(--green); background: color-mix(in srgb, var(--paper) 86%, var(--green)); }
+#chapters button[aria-pressed=true] {
+  color: #f9fff7; background: #1a4936; border-color: #79a88b;
+}
+#chapters button[aria-pressed=true] .step-number { color: var(--lime); }
+.ops-columns { display: grid; grid-template-columns: 1.32fr 1fr; gap: 18px; }
+.ops-columns > * { min-width: 0; }
+.signal, .candidate, .response, .activity { padding: 22px 24px; }
+.signal { background: #162c27; color: #fff; border-radius: 16px; display: flex; flex-direction: column; }
+#check-count { color: #cae2dc; }
+#signal-meta { margin-top: 9px; color: #c3f296; min-height: 28px; }
+.signal[data-failing=true] #signal-meta { color: #ffb6a6; }
+#chart { margin: 10px 0 8px; flex: 1; width: 100%; min-height: 130px; max-height: 210px; }
+#chart .guide { stroke: #496158; stroke-width: 1; stroke-dasharray: 4 6; vector-effect: non-scaling-stroke; }
+#chart .ok { fill: #b4f18a; }
+#chart .error { fill: #ff927c; }
+#chart .failure-mark { stroke: #50261d; stroke-width: 2; vector-effect: non-scaling-stroke; }
+#axis { font-size: var(--label); color: #c8dbd4; }
+.legend { margin-top: 13px; justify-content: flex-start; gap: 8px 22px; font-size: var(--label); color: #cfdfd7; }
+.legend span:first-child { color: #c3f296; }
+.legend span:nth-child(2) { color: #ffb6a6; }
+.legend span:last-child { margin-left: auto; }
+#evidence, #repairs, #incident-detail, #releases, #samples { min-width: 0; font-size: var(--copy); }
+#evidence p, #repairs p, #incident-detail p, #releases p, #samples p { max-width: 65ch; margin-top: 8px; }
+.candidate .key-value { font-family: var(--mono); font-size: clamp(20px, 2.1vw, 27px); font-weight: 640; letter-spacing: -.035em; }
+#evidence dl { margin: 14px 0 0; }
+#evidence dl div { display: grid; grid-template-columns: 42% 1fr; gap: 10px; padding: 7px 0; border-top: 1px solid var(--rule); }
+#evidence dt { color: var(--muted); }
+#evidence dd { margin: 0; font-weight: 560; text-align: right; }
+#repair-status { color: var(--green); }
+#repair-status[data-failed=true] { color: var(--red); }
+.response, .activity, .readings { margin-top: 18px; }
+#patch-preview { margin: auto 0; padding-top: 14px; font-size: var(--copy); }
+#patch-preview > code, #patch-preview p { color: #d8e9df; }
+#patch-preview p { margin-top: 13px; max-width: 56ch; }
+#patch-preview > code { font-size: var(--label); }
+.response .section-head, .activity .section-head { flex-wrap: wrap; }
+#repairs article + article { border-top: 1px solid var(--rule); margin-top: 16px; padding-top: 12px; }
+#patch-preview .diff { background: #10251e; padding: 14px 16px; border-radius: 10px; margin-top: 14px; }
+#patch-preview .diff code { color: #bdff96; display: block; font-size: var(--label); white-space: pre-wrap; }
+#patch-preview .diff code:first-child { color: #ffb4a8; margin-bottom: 6px; }
+#choose { color: var(--muted); font-size: var(--label); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; max-width: 100%; }
+#incident-choice { min-height: 44px; max-width: 100%; border: 1px solid var(--control); border-radius: 7px; padding: 6px 10px; background: var(--paper); color: var(--ink); font: inherit; }
+#incident-choice:focus-visible { outline: 3px solid #3285e4; outline-offset: 3px; }
+#releases, #samples, #repairs { max-height: 440px; overflow: auto; }
+.ops-row { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--rule); align-items: center; }
+.ops-row:last-child { border-bottom: none; padding-bottom: 0; }
+.ops-row time, .ops-row code { font-size: var(--label); font-variant-numeric: tabular-nums; }
+.ops-row strong { font-weight: 640; }
+.ops-row[data-marked=true] strong { color: var(--red); }
+.readings { padding: 8px 24px; }
+.readings[open] { padding-bottom: 20px; }
+.incident-page p, .incident-page span, .incident-page button, .incident-page code { overflow-wrap: anywhere; }
+@media (max-width: 900px) {
+  .ops-columns { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .signal, .candidate, .response, .activity { padding: 18px; }
+  #chapters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #chart { min-height: 140px; max-height: 170px; }
+  .ops-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+}
+@media (max-width: 640px) {
+  #next { width: 100%; }
+  .scope-row { gap: 6px 14px; }
+  .status-row { gap: 14px; }
+  .source { max-width: 100%; }
+  #chapters button { padding: 10px; gap: 7px; font-size: 16px; }
+  #playback { margin-bottom: 16px; }
+  .signal, .candidate, .response, .activity { padding: 16px; }
+  .scope-row, .signal .section-head { align-items: flex-start; }
+  #signal-meta { gap: 6px 12px; }
+  .legend { gap: 8px 12px; }
+  .legend span:last-child { margin-left: 0; }
+  #chart { min-height: 122px; }
+  .readings { padding: 8px 16px; }
+  .ops-row time { line-height: 1.4; }
+  .response, .activity, .readings { margin-top: 14px; }
+}
+@media (forced-colors: active) {
+  #chapters button[aria-pressed=true] { outline: 2px solid Highlight; }
+  #chart .ok { fill: CanvasText; }
+  #chart .error { fill: Highlight; }
+}

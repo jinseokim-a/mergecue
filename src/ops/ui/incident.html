@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; connect-src {{connect}}; script-src 'sha256-{{jsHash}}'; style-src 'sha256-{{cssHash}}'; img-src data:">
+  <meta name="referrer" content="no-referrer">
+  <title>MergeCue · Incident history</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='9' fill='%23152824'/%3E%3Cpath d='M9 8v5q0 5 5 5h8q5 0 5 5v5M9 28v-5q0-5 5-5h8q5 0 5-5V8' stroke='%23c2fb72' stroke-width='4' fill='none'/%3E%3C/svg%3E">
+  <style>{{style}}</style>
+</head>
+<body>
+  <header class="mast">
+    <div class="wrap nav">
+      <div class="brand">
+        <svg width="32" height="32" viewBox="0 0 36 36" aria-hidden="true">
+          <rect width="36" height="36" rx="9" fill="#bdff83"/>
+          <path d="M9 8v5q0 5 5 5h8q5 0 5 5v5M9 28v-5q0-5 5-5h8q5 0 5-5V8" stroke="#152824" stroke-linecap="round" stroke-width="3.6" fill="none"/>
+        </svg>
+        MergeCue
+      </div>
+      <span class="nav-label">Incident history</span>
+      <a class="repo-link" href="https://jinseokim-a.github.io/mergecue/" rel="noopener noreferrer">PR rehearsal ↗</a>
+    </div>
+  </header>
+  <main class="wrap incident-page">
+    <noscript>Enable JavaScript to read the timeline or use the CLI text report.</noscript>
+    <div class="intro">
+      <div class="scope-row">
+        <span class="source" id="scope"></span><span id="connection" role="status"></span>
+      </div>
+      <div class="status-row">
+        <div aria-live="polite" aria-atomic="true">
+          <h1 id="headline"></h1>
+          <p id="explanation"></p>
+        </div>
+        <button id="next" type="button" hidden></button>
+      </div>
+    </div>
+    <div id="playback" hidden>
+      <div id="chapters" role="group" aria-label="Choose an example stage"></div>
+      <p class="muted">Simulated health checks and a recorded edit. This replay never calls an AI provider.</p>
+    </div>
+    <div class="ops-columns">
+      <section class="signal" aria-labelledby="signal-title">
+        <div class="section-head">
+          <h2 id="signal-title">Health checks</h2>
+          <span id="check-count"></span>
+        </div>
+        <div id="signal-meta"></div>
+        <div id="patch-preview" hidden></div>
+        <svg id="chart" viewBox="0 0 600 144" role="img" aria-label="No readings" preserveAspectRatio="none"></svg>
+        <div id="axis" class="scope-row"></div>
+        <div class="legend" id="legend"><span>✓ Healthy</span><span>× Failed</span><span>Height = latency</span></div>
+      </section>
+      <section class="panel candidate" aria-labelledby="match-title">
+        <h2 id="match-title">Deployment evidence</h2>
+        <div id="evidence"></div>
+      </section>
+    </div>
+    <section class="panel response" aria-labelledby="repair-title">
+      <div class="section-head">
+        <h2 id="repair-title">AI repair</h2><span id="repair-status"></span>
+      </div>
+      <div id="repairs"></div>
+    </section>
+    <section class="panel activity" aria-labelledby="incident-title">
+      <div class="section-head">
+        <h2 id="incident-title">Incident history</h2>
+        <label id="choose" hidden>View incident <select id="incident-choice"></select></label>
+      </div>
+      <div id="incident-detail"></div>
+    </section>
+    <section class="panel activity" aria-labelledby="release-title">
+      <h2 id="release-title">Deployment history</h2>
+      <div id="releases"></div>
+    </section>
+    <details class="panel readings">
+      <summary>Inspect individual checks</summary>
+      <div id="samples"></div>
+    </details>
+  </main>
+  <footer class="wrap">
+    <p>All times UTC · A deployment match alone cannot establish the cause.</p>
+    <button type="button" id="save" class="text-button">Download JSON ↓</button>
+  </footer>
+  <script type="application/json" id="payload">{{data}}</script>
+  <script>{{script}}</script>
+</body>
+</html>
