@@ -134,30 +134,51 @@ function simulate(repo, left, right) {
 
 // ls-tree -l gives sizes before we inflate blobs. Count bytes per path even
 // when paths share a blob, and cap file count to bound metadata for tiny files.
-function listSources(repo, commit) {
-  const { stdout } = git(repo, ['ls-tree', '-rz', '-l', `${commit}^{commit}`]);
+function listFiles(repo, commit, runtime) {
+  const { stdout } = git(repo, ['ls-tree', runtime ? '-rzt' : '-rz', '-l', `${commit}^{commit}`]);
+  const label = runtime ? 'Runtime' : 'Source';
   const files = new Map();
+  const dirs = new Set();
   let total = 0;
-  for (const entry of utf8(stdout, 'Git tree paths').split('\0')) {
-    if (!/^100(?:644|755) blob /.test(entry)) continue;
+  const entries = utf8(stdout, 'Git tree paths').split('\0');
+  if (entries.pop() !== '') throw new GitError('Incomplete Git tree listing');
+  for (const entry of entries) {
+    const regular = /^100(?:644|755) blob /.test(entry);
     const tab = entry.indexOf('\t');
     const path = entry.slice(tab + 1);
-    if (/(?:^|\/)(?:node_modules|\.git)\//i.test(path)) continue;
-    if (!isConfigPath(path) && (!/\.(?:m?[jt]s|[jt]sx)$/i.test(path) || /\.d\.m?ts$/i.test(path))) continue;
-    if (/(?:^|\/)\.{0,2}(?:\/|$)/.test(path)) throw new GitError(`Invalid source path: ${path}`);
+    if (runtime) {
+      // -t lists every directory before its children, including empty trees.
+      const slash = path.lastIndexOf('/');
+      const name = path.slice(slash + 1);
+      if (tab < 0 || controls.test(name) || /\\|^[a-z]:/i.test(name) || /^(?:\.{0,2}|\.git|node_modules)$/i.test(name) ||
+          Buffer.byteLength(name) > 255 || Buffer.byteLength(path) > 4095 || files.has(path) || dirs.has(path) ||
+          (slash >= 0 && !dirs.has(path.slice(0, slash)))) throw new GitError(`Unsafe runtime path: ${path}`);
+      if (entry.startsWith('040000 tree ')) {
+        dirs.add(path);
+        continue;
+      }
+      if (!regular) {
+        const kind = entry.startsWith('120000 ') ? 'symlink' : entry.startsWith('160000 ') ? 'submodule' : 'entry';
+        throw new GitError(`Unsupported runtime ${kind}: ${path}`);
+      }
+    } else {
+      if (!regular || /(?:^|\/)(?:node_modules|\.git)\//i.test(path)) continue;
+      if (!isConfigPath(path) && (!/\.(?:m?[jt]s|[jt]sx)$/i.test(path) || /\.d\.m?ts$/i.test(path))) continue;
+      if (/(?:^|\/)\.{0,2}(?:\/|$)/.test(path)) throw new GitError(`Invalid source path: ${path}`);
+    }
     const [, , oid, length] = entry.slice(0, tab).split(/ +/);
     const size = Number(length);
     if (!Number.isSafeInteger(size) || size < 0) throw new GitError(`Missing or unreadable Git blob: ${path}`);
-    if (size > 2 * MiB) throw new GitError(`Source file exceeds 2 MiB: ${path}`);
+    if (size > 2 * MiB) throw new GitError(`${label} file exceeds 2 MiB: ${path}`);
     total += size;
-    if (total > 64 * MiB) throw new GitError('Source snapshot exceeds 64 MiB');
-    if (files.size >= 50_000) throw new GitError('Source snapshot exceeds 50,000 files');
+    if (total > 64 * MiB) throw new GitError(`${label} snapshot exceeds 64 MiB`);
+    if (files.size >= 50_000) throw new GitError(`${label} snapshot exceeds 50,000 files`);
     files.set(path, { oid: objectId(repo, oid), size, path });
   }
   return files;
 }
 
-function readBatch(repo, batch) {
+function readBatch(repo, batch, runtime) {
   const input = batch.map(({ oid }) => `${oid}\n`).join('');
   const { stdout } = git(repo, ['cat-file', '--batch', '--buffer'], { input });
   let offset = 0;
@@ -168,7 +189,9 @@ function readBatch(repo, batch) {
     if (stdout.toString('utf8', offset, start) !== header || stdout[end] !== 10) {
       throw new GitError(`Cannot read Git blob: ${file.path}`);
     }
-    file.text = utf8(stdout.subarray(start, end), file.path);
+    const bytes = stdout.subarray(start, end);
+    if (runtime) file.bytes = bytes;
+    else file.text = utf8(bytes, file.path);
     offset = end + 1;
   }
 }
@@ -191,36 +214,43 @@ function retainBlobs(blobs, previous) {
   return cache;
 }
 
-function snapshot(repo, commit) {
-  const files = listSources(repo, commit);
+function snapshot(repo, commit, runtime = false) {
+  const files = listFiles(repo, commit, runtime);
   const blobs = new Map();
   let batch = [];
   let bytes = 0;
   for (const file of files.values()) {
     if (blobs.has(file.oid)) continue;
     blobs.set(file.oid, file);
-    file.text = repo.cache.get(file.oid)?.text;
-    if (file.text !== undefined) continue;
+    if (!runtime) {
+      file.text = repo.cache.get(file.oid)?.text;
+      if (file.text !== undefined) continue;
+    }
     if (bytes + file.size > 8 * MiB || batch.length === 4096) {
-      readBatch(repo, batch);
+      readBatch(repo, batch, runtime);
       batch = [];
       bytes = 0;
     }
     batch.push(file);
     bytes += file.size;
   }
-  if (batch.length) readBatch(repo, batch);
-  repo.cache = retainBlobs(blobs, repo.cache);
-  const sources = new Map();
-  for (const [path, { oid }] of files) sources.set(path, blobs.get(oid).text);
-  return sources;
+  if (batch.length) readBatch(repo, batch, runtime);
+  if (!runtime) repo.cache = retainBlobs(blobs, repo.cache);
+  // Deduplicate reads, not mutable buffers. Never expose a batch or cache its bytes.
+  for (const [path, { oid }] of files) {
+    const blob = blobs.get(oid);
+    files.set(path, runtime ? Buffer.from(blob.bytes) : blob.text);
+  }
+  return files;
 }
 
 /**
  * Resolve local refs and simulate merges without a checkout. Synthetic commits
  * live only until dispose(); call it in a finally block. No objects are fetched.
  *
- * Each snapshot allows 50,000 UTF-8 sources, 2 MiB each and 64 MiB total.
+ * Each snapshot allows 50,000 files, 2 MiB each and 64 MiB total. sources()
+ * selects UTF-8 sources and configs; runtimeFiles() requires a safe regular
+ * tree and returns its exact bytes, including non-source files.
  * Divergent merges share a private input budget of 250,000 objects / 1 GiB
  * uncompressed per repository handle, including non-source files. Each Git
  * command is limited to 60 seconds and 16 MiB of captured output.
@@ -272,6 +302,10 @@ export function openRepository(cwd) {
     sources(commit) {
       ensureOpen();
       return snapshot(reader, objectId(repo, commit));
+    },
+    runtimeFiles(commit) {
+      ensureOpen();
+      return snapshot(reader, objectId(repo, commit), true);
     },
     dispose,
   };
