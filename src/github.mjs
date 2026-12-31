@@ -4,24 +4,24 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { devNull, tmpdir } from 'node:os';
 import { delimiter, isAbsolute, resolve } from 'node:path';
 
-class GitHubError extends Error {
+export class GitHubError extends Error {
   name = 'GitHubError';
 }
 
 const repositoryPattern = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?\/[A-Za-z0-9_.-]{1,100}$/;
 
-function validateRepository(repository) {
+export function validateRepository(repository) {
   if (typeof repository !== 'string' || !repositoryPattern.test(repository) ||
       /\/(?:\.|\.\.)$|\.git$/i.test(repository)) {
     throw new GitHubError('Expected a GitHub repository in OWNER/REPO form, not a URL or path.');
   }
 }
 
-function matchesRepository(repository, name) {
+export function matchesRepository(repository, name) {
   return typeof name === 'string' && repositoryPattern.test(name) && name.toLowerCase() === repository.toLowerCase();
 }
 
-function githubToken() {
+export function githubToken() {
   const token = process.env.MERGECUE_GITHUB_TOKEN;
   if (token && (token.length > 4096 || !/^[A-Za-z0-9._~+/-]+=*$/.test(token))) {
     throw new GitHubError('Invalid MERGECUE_GITHUB_TOKEN. Check for whitespace or unexpected characters.');
@@ -44,14 +44,14 @@ function selection(numbers) {
 
 function httpFailure(status, subject) {
   let hint = 'Check the repository and try again.';
-  if (status === 404) hint = subject === 'PR discovery' ? 'Check OWNER/REPO and repository access.'
-    : 'Check OWNER/REPO, the PR number and repository access.';
+  if (status === 404) hint = subject === 'PR discovery' || subject.startsWith('deployment')
+    ? 'Check OWNER/REPO and repository access.' : 'Check OWNER/REPO, the PR number and repository access.';
   if (status === 401) hint = 'Check MERGECUE_GITHUB_TOKEN.';
   if (status === 403 || status === 429) hint = 'Check access or rate limits and retry later.';
   return new GitHubError(`GitHub returned HTTP ${status} for ${subject}. ${hint}`);
 }
 
-async function request(path, token, subject = 'PR discovery') {
+export async function request(path, token, subject = 'PR discovery') {
   const headers = {
     Accept: 'application/vnd.github+json',
     'User-Agent': 'MergeCue',
@@ -147,7 +147,7 @@ export async function discoverPullRequests(repository, options = {}) {
   return { base, numbers: [...numbers].slice(0, limit), truncated: fullPage || numbers.size > limit };
 }
 
-function validSha(sha) {
+export function validSha(sha) {
   return typeof sha === 'string' && /^[0-9a-f]{40}$/.test(sha) && !/^0+$/.test(sha);
 }
 
