@@ -9,8 +9,10 @@
 
 [Try the PR demo](https://jinseokim-a.github.io/mergecue/) · [Replay an incident](https://jinseokim-a.github.io/mergecue/incidents.html) · [Download](https://github.com/jinseokim-a/mergecue/releases/latest)
 
+> **You can use MergeCue without AI.** You can check PRs, plan merges, track deployments, monitor services and read reports without an AI tool, subscription or model API key. You only need an AI provider to generate a new code fix with `repair` or `watch --auto-repair`.
+
 - **Before merging**, MergeCue checks GitHub pull requests or local commits together, shows where JavaScript and TypeScript imports break and suggests which PRs to defer. It reads Git objects without checking out branches or running project code.
-- **After deployment**, it monitors an HTTP endpoint and compares failures with successful releases. You can opt in to have an AI propose a one-file fix that MergeCue verifies locally.
+- **After deployment**, it monitors an HTTP endpoint, compares failures with successful releases and shows the results in a local dashboard or an offline report.
 
 [![Interactive report with three alternatives for keeping two PRs. Two providers export format through index.mjs and the invoice import becomes ambiguous.](docs/demo.png)](https://jinseokim-a.github.io/mergecue/)
 
@@ -61,18 +63,19 @@ You can also import successful deployments from GitHub. This example reads Merge
 mergecue deploy --service mergecue --env github-pages --github jinseokim-a/mergecue --limit 10
 ```
 
-### Verify an AI repair
+### Generate a code fix with AI (optional)
+
+The AI provider suggests a change to one file. MergeCue verifies it locally. The default integration uses GPT-6.3 Astra (Extra High) through a signed-in OmO CLI. To use another provider without OmO or Astra, pass the absolute path of a [compatible adapter](docs/incidents.md#adapter-protocol) to `--ai-command`.
 
 Return `X-MergeCue-Version` even on failed health checks. Use the recorded version or the full commit SHA. GitHub imports use the full SHA. A match is a clue to the cause. Timing alone cannot authorize a repair.
 
-**Opt in only if you can share the selected source file and optional test with your AI provider.** Monitoring and reports alone do not call a model. For an active incident with an exact version match, replace the incident ID and source path below with your own. The local repository must contain the deployed commit.
+**Only request a fix if you can share the selected source file and optional test with your AI provider.** The incident must still be active, the version must match exactly and the deployed commit must be available locally. Replace the example incident ID and file path with your own.
 
 ```sh
 mergecue repair --service invoices --env production \
   --incident incident-1798621510000 --repo . --file src/invoice.mjs --branch
 ```
 
-- The default provider is an authenticated OmO CLI running GPT-6.3 Astra at Extra High. Set `--ai-command` to the absolute path of a trusted adapter to use another provider.
 - The default check reproduces a static import error and runs the analysis again after the edit. For a logic bug, add `--test test/pricing.test.mjs`. The committed regression must fail before and pass after the edit in a local Docker container. Preload `node:24-bookworm-slim` first.
 - MergeCue saves the verified patch locally. `--branch` also creates a local branch from the deployed commit without changing your checkout or staging area. MergeCue never pushes, merges or deploys the fix.
 - To try a repair automatically, add `--auto-repair --repo . --file src/invoice.mjs` to `watch`. Review the data you will share and any provider costs first.

@@ -9,8 +9,10 @@
 
 [PR 검사 데모](https://jinseokim-a.github.io/mergecue/) · [장애 대응 데모](https://jinseokim-a.github.io/mergecue/incidents.html) · [다운로드](https://github.com/jinseokim-a/mergecue/releases/latest)
 
+> **AI 도구 없이도 MergeCue를 사용할 수 있습니다.** PR 검사, 병합 조합 추천, 배포 이력 조회, 장애 감시, 보고서 생성에는 AI API 키나 구독이 필요 없습니다. `repair` 또는 `watch --auto-repair`로 새 코드 수정안을 자동 생성할 때만 AI를 사용합니다.
+
 - **병합 전**에는 GitHub 풀 리퀘스트(PR)나 로컬 커밋을 조합해 JavaScript와 TypeScript의 import 오류를 추적하고, 보류할 PR을 제안합니다. Git 객체를 직접 읽으므로 브랜치를 전환하거나 프로젝트 코드를 실행하지 않습니다.
-- **배포 후**에는 HTTP 상태 확인 주소를 주기적으로 점검하고 실패 시점과 배포 이력을 대조합니다. AI 수정 기능을 켜면 지정한 파일 하나의 수정안을 받아 로컬에서 검증합니다.
+- **배포 후**에는 HTTP 상태를 주기적으로 점검하고 장애 발생 시점과 배포 이력을 대조합니다. 결과는 로컬 대시보드나 오프라인 보고서에서 확인할 수 있습니다.
 
 [![세 PR을 함께 병합하면 index.mjs가 두 곳에서 format을 내보내 청구서의 import가 모호해집니다. 보고서에는 두 PR을 유지할 수 있는 세 가지 대안이 표시됩니다.](demo.png)](https://jinseokim-a.github.io/mergecue/)
 
@@ -61,18 +63,19 @@ GitHub에 기록된 성공한 배포도 가져올 수 있습니다. 다음 예�
 mergecue deploy --service mergecue --env github-pages --github jinseokim-a/mergecue --limit 10
 ```
 
-### AI 수정안 검증하기
+### AI로 코드 수정안 생성하기 (선택 사항)
+
+AI가 파일 하나의 수정안을 제안하면 MergeCue가 로컬에서 검증합니다. 기본 설정에서는 로그인된 OmO CLI로 GPT-6.3 Astra(Extra High)를 호출합니다. `--ai-command`에 [호환 어댑터](incidents.md#adapter-protocol)의 절대 경로를 지정하면 OmO나 Astra 없이 다른 AI 제공자를 사용할 수 있습니다.
 
 상태 확인에 실패한 응답에도 `X-MergeCue-Version` 헤더로 배포 버전이나 전체 커밋 SHA를 보내세요. GitHub에서 이력을 가져온 경우 전체 SHA를 사용합니다. 버전 일치는 원인 후보를 좁히는 단서입니다. 배포 시각만 가까운 경우에는 자동 수정을 시도하지 않습니다.
 
-**수정할 파일과 선택한 테스트의 소스를 AI 제공자에게 공유해도 되는 경우에만 사용하세요.** 일반 감시와 보고서 작성에는 AI를 호출하지 않습니다. 장애가 진행 중이고 배포 버전이 정확히 일치할 때, 보고서의 장애 ID와 수정할 파일 경로를 아래 예제에 넣으세요. 로컬 저장소에 배포한 커밋이 있어야 합니다.
+**수정할 파일과 선택한 테스트의 소스를 AI 제공자에게 공유해도 되는 경우에만 수정안을 요청하세요.** 장애가 진행 중이고 배포 버전이 정확히 일치해야 하며, 로컬 저장소에 배포한 커밋이 있어야 합니다. 아래 예제의 장애 ID와 파일 경로를 실제 값으로 바꾸세요.
 
 ```sh
 mergecue repair --service invoices --env production \
   --incident incident-1798621510000 --repo . --file src/invoice.mjs --branch
 ```
 
-- 기본 설정은 로그인된 OmO CLI에서 GPT-6.3 Astra Extra High를 사용합니다. 다른 제공자를 사용하려면 `--ai-command`에 신뢰할 수 있는 어댑터의 절대 경로를 지정하세요.
 - 기본 검증은 정적 import 오류를 재현한 뒤 수정 후 다시 검사합니다. 로직 오류라면 `--test test/pricing.test.mjs`를 추가하세요. 배포한 커밋의 회귀 테스트가 수정 전 실패하고 수정 후 통과해야 합니다. 로컬 Docker에서 실행하므로 `node:24-bookworm-slim` 이미지를 미리 받아두세요.
 - 검증된 패치는 로컬에 비공개로 저장합니다. `--branch`를 추가하면 기존 작업 파일과 스테이징 상태를 유지하면서 배포한 커밋에서 새 로컬 브랜치를 만듭니다. 원격 푸시와 병합, 배포는 사용자가 결정하고 실행합니다.
 - 감시 중 자동 수정을 시도하려면 `watch`에 `--auto-repair --repo . --file src/invoice.mjs`를 추가하세요. 먼저 전송할 소스와 제공자 이용료를 확인하세요.
