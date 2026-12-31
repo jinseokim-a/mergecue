@@ -1,31 +1,84 @@
 # MergeCue
 
-**Rehearse pull requests before merging and investigate failures after deployment.**
+[한국어](docs/README.ko.md) · **English** · [日本語](docs/README.ja.md)
+
+**Catch import errors that only appear when PRs merge together. Match service failures to deployed versions.**
 
 [![CI](https://github.com/jinseokim-a/mergecue/actions/workflows/ci.yml/badge.svg)](https://github.com/jinseokim-a/mergecue/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT-176045)](LICENSE)
-[PR rehearsal](https://jinseokim-a.github.io/mergecue/) · [Incident replay](https://jinseokim-a.github.io/mergecue/incidents.html) · [Download](https://github.com/jinseokim-a/mergecue/releases/latest) · [한국어](docs/README.ko.md)
 
-MergeCue simulates GitHub PRs or local Git revisions in order, traces new JavaScript and TypeScript import errors to specific changes, and can show which PRs to defer. PR checks work from Git objects without checking out candidate branches or running project code. The optional incident tools monitor an HTTP endpoint, correlate failures with releases and verify one-file repair proposals.
+[Try the PR demo](https://jinseokim-a.github.io/mergecue/) · [Replay an incident](https://jinseokim-a.github.io/mergecue/incidents.html) · [Download](https://github.com/jinseokim-a/mergecue/releases/latest)
+
+- **Before merging**, MergeCue checks GitHub pull requests or local commits together, shows where JavaScript and TypeScript imports break and suggests which PRs to defer. It reads Git objects without checking out branches or running project code.
+- **After deployment**, it monitors an HTTP endpoint and compares failures with successful releases. You can opt in to have an AI propose a one-file fix that MergeCue verifies locally.
 
 [![Interactive report with three alternatives for keeping two PRs. Two providers export format through index.mjs and the invoice import becomes ambiguous.](docs/demo.png)](https://jinseokim-a.github.io/mergecue/)
 
+## Quick start
+
+The two browser demos above need no installation or account. To run the CLI, use **Node.js 22.13+** and **Git 2.43+** on Linux or macOS.
+
+Run either example, then open the generated HTML file in your browser. The incident replay uses simulated HTTP checks and a recorded edit. Neither demo calls an AI provider.
+
+```sh
+npx --yes github:jinseokim-a/mergecue#v0.3.0 demo --html demo.html
+npx --yes github:jinseokim-a/mergecue#v0.3.0 demo --incident --html incident.html
+```
+
+For repeated use, download [mergecue-0.3.0.tgz](https://github.com/jinseokim-a/mergecue/releases/download/v0.3.0/mergecue-0.3.0.tgz) and run these commands in the download directory. The archive bundles the parser and its dependencies for offline installation.
+
+```sh
+npm install --global --offline --ignore-scripts ./mergecue-0.3.0.tgz
+mergecue --version
+mergecue demo
+mergecue demo --fixed
+```
+
 ## After deployment
 
-[Replay an incident](https://jinseokim-a.github.io/mergecue/incidents.html) from an HTTP 503 through a verified patch to two successful recovery checks. The replay runs offline and uses a recorded edit. For a monitored service, start with these commands after installing the CLI.
+In the [incident replay](https://jinseokim-a.github.io/mergecue/incidents.html), select **Inspect the fix** to see the edit after three HTTP 503 responses. **Check recovery** shows the two healthy responses that close the incident. Verifying a patch alone leaves it open.
+
+### Monitor a service
+
+Run `deploy` after a successful deployment to record its version and commit. Your existing deployment process still publishes the code. Replace `HEAD` with the deployed commit and use your own health URL.
 
 ```sh
 mergecue deploy --service invoices --env production --repo . --ref HEAD --version v1.4.1
 mergecue watch --service invoices --env production --url http://127.0.0.1:8080/health --port 0
 ```
 
-The watcher runs in the foreground. Open the loopback URL it prints, or inspect a snapshot from another terminal.
+Open the local dashboard URL printed by `watch`. By default, the watcher waits five seconds between checks and allows three seconds for a response. Only HTTP 2xx counts as healthy. Three consecutive failures open an incident and two consecutive successes close it. Response bodies are never saved. Stop the foreground process with Ctrl+C or set a limit such as `--checks 12`.
+
+In a second terminal, save an offline report for the same service and environment.
 
 ```sh
-mergecue report --service invoices --env production --html incident.html
+mergecue report --service invoices --env production --html service-report.html
 ```
 
-Return `X-MergeCue-Version` on failing responses to match a release or commit. Timing-only matches never authorize automatic repairs. AI requests require explicit opt-in and send selected code to a provider. The optional `--test` mode runs a selected regression in a constrained Docker container. No command pushes or deploys a fix. See the [incident guide](docs/incidents.md) for deployment imports, repair privacy, test requirements and recovery.
+You can also import successful deployments from GitHub. This example reads MergeCue’s own Pages history. Use the environment name registered in your repository.
+
+```sh
+mergecue deploy --service mergecue --env github-pages --github jinseokim-a/mergecue --limit 10
+```
+
+### Verify an AI repair
+
+Return `X-MergeCue-Version` even on failed health checks. Use the recorded version or the full commit SHA. GitHub imports use the full SHA. A match is a clue to the cause. Timing alone cannot authorize a repair.
+
+**Opt in only if you can share the selected source file and optional test with your AI provider.** Monitoring and reports alone do not call a model. For an active incident with an exact version match, replace the incident ID and source path below with your own. The local repository must contain the deployed commit.
+
+```sh
+mergecue repair --service invoices --env production \
+  --incident incident-1798621510000 --repo . --file src/invoice.mjs --branch
+```
+
+- The default provider is an authenticated OmO CLI running GPT-6.3 Astra at Extra High. Set `--ai-command` to the absolute path of a trusted adapter to use another provider.
+- The default check reproduces a static import error and runs the analysis again after the edit. For a logic bug, add `--test test/pricing.test.mjs`. The committed regression must fail before and pass after the edit in a local Docker container. Preload `node:24-bookworm-slim` first.
+- MergeCue saves the verified patch locally. `--branch` also creates a local branch from the deployed commit without changing your checkout or staging area. MergeCue never pushes, merges or deploys the fix.
+- To try a repair automatically, add `--auto-repair --repo . --file src/invoice.mjs` to `watch`. Review the data you will share and any provider costs first.
+- The default state directory is `~/.local/state/mergecue`. Set `XDG_STATE_HOME` or use `--state DIR` consistently across commands.
+
+[Incident guide](docs/incidents.md) · [Privacy and security](SECURITY.md)
 
 ## Before merging
 
@@ -44,23 +97,6 @@ export { format } from './money.mjs';
 ```
 
 The [integration tests](test/integration.test.mjs) compare all eight combinations before and after this edit against Node.js. A separate test adds 17 unrelated branches and checks that MergeCue isolates the same three.
-
-## Run it
-
-Requires **Node.js 22.13+** and **Git 2.43+** on Linux or macOS. The public demo and local checks need no account or API key.
-
-```sh
-npx --yes github:jinseokim-a/mergecue#v0.3.0 demo --html demo.html
-npx --yes github:jinseokim-a/mergecue#v0.3.0 demo --incident --html incident.html
-```
-
-For repeated use, install the [release tarball](https://github.com/jinseokim-a/mergecue/releases/latest). It bundles the parser and its dependencies. The following command works offline after downloading the file.
-
-```sh
-npm install --global --offline --ignore-scripts ./mergecue-0.3.0.tgz
-mergecue demo
-mergecue demo --fixed
-```
 
 ### Rehearse open GitHub PRs
 
@@ -125,7 +161,7 @@ jobs:
           plan: 'true'
 ```
 
-The action writes a job summary. It posts no comments. Use `base` and `limit` with `pull-requests: open`, or `base` and space-separated `refs` for an existing checkout with full history. For production, pin actions to a reviewed commit SHA. See [CI](.github/workflows/ci.yml) for the tested local workflow.
+The action writes a job summary. It posts no comments. With `pull-requests: open`, you can specify `base` and `limit`. For a checkout with full history, use `base` and space-separated `refs`. For production, pin actions to a reviewed commit SHA. See [CI](.github/workflows/ci.yml) for the tested local workflow.
 
 | Output | Meaning |
 | --- | --- |
@@ -140,10 +176,10 @@ Read step outputs in a later step with `if: always()` if a queue failure should 
 ## What PR check results mean
 
 - **Clear** means no new errors were detected among checked imports relative to the base. Inspect the skipped count before relying on a clear result.
-- **Broken** reports a missing module, missing export or ambiguous export. A verified reproducer is *1-minimal*. Removing any one of its members removed that finding in the checks performed. Other reproducing sets can exist.
+- **Broken** reports a missing module, missing export or ambiguous export. In a verified reproducing set, removing any single PR makes that finding disappear in the checks performed. Other reproducing sets can exist.
 - **Conflict** means Git could not merge the chosen sequence. The report lists conflicting files. No combined import check is claimed.
 
-With 1–4 candidates MergeCue checks every subset in the supplied order. With 5–20 it checks the base, every single candidate and the full queue, then narrows full-queue findings within a 120-check budget. Unchecked combinations stay untested. A conflict or exhausted budget can leave isolation incomplete. The CLI gates the **full queue**.
+With 1–4 candidates MergeCue checks every subset in the supplied order. With 5–20 it checks the base, every single candidate and the full queue, then narrows full-queue findings within a 120-check budget. A conflict or the check limit can leave some combinations untested and the cause unresolved. The CLI gates the **full queue**.
 
 | Exit | Meaning |
 | --- | --- |
