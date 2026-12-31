@@ -65,7 +65,7 @@ mergecue deploy --service mergecue --env github-pages --github jinseokim-a/merge
 
 ### AI로 코드 수정안 생성하기 (선택 사항)
 
-AI가 파일 하나의 수정안을 제안하면 MergeCue가 로컬에서 검증합니다. 기본 설정에서는 로그인된 OmO CLI로 GPT-6.3 Astra(Extra High)를 호출합니다. `--ai-command`에 [호환 어댑터](incidents.md#adapter-protocol)의 절대 경로를 지정하면 OmO나 Astra 없이 다른 AI 제공자를 사용할 수 있습니다.
+AI가 파일 하나의 수정안을 제안하면 MergeCue가 로컬에서 검증합니다. 원하는 AI 제공자를 연결하려면 `--ai-command`에 [호환 어댑터](incidents.md#adapter-protocol)의 절대 경로를 지정하세요.
 
 상태 확인에 실패한 응답에도 `X-MergeCue-Version` 헤더로 배포 버전이나 전체 커밋 SHA를 보내세요. GitHub에서 이력을 가져온 경우 전체 SHA를 사용합니다. 버전 일치는 원인 후보를 좁히는 단서입니다. 배포 시각만 가까운 경우에는 자동 수정을 시도하지 않습니다.
 

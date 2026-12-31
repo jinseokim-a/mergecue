@@ -65,7 +65,7 @@ mergecue deploy --service mergecue --env github-pages --github jinseokim-a/merge
 
 ### AI でコードの修正案を生成する（任意）
 
-AI が 1 ファイルの修正案を提示し、MergeCue がローカルで検証します。デフォルトでは、認証済みの OmO CLI 経由で GPT-6.3 Astra（Extra High）を使用します。`--ai-command` に[対応するアダプター](incidents.md#adapter-protocol)の絶対パスを指定すれば、OmO や Astra を使わずに別の AI プロバイダーを利用できます。
+AI が 1 ファイルの修正案を提示し、MergeCue がローカルで検証します。利用したい AI プロバイダーを接続するには、`--ai-command` に[対応するアダプター](incidents.md#adapter-protocol)の絶対パスを指定してください。
 
 ヘルスチェックに失敗したときも、レスポンスに `X-MergeCue-Version` ヘッダーを含めてください。値には記録したバージョンか、コミットの完全な SHA を使います。GitHub からインポートしたデプロイでは完全な SHA を使います。バージョンの一致は原因を探る手がかりになります。デプロイと障害発生のタイミングだけを根拠に修正を許可することはできません。
 

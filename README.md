@@ -65,7 +65,7 @@ mergecue deploy --service mergecue --env github-pages --github jinseokim-a/merge
 
 ### Generate a code fix with AI (optional)
 
-The AI provider suggests a change to one file. MergeCue verifies it locally. The default integration uses GPT-6.3 Astra (Extra High) through a signed-in OmO CLI. To use another provider without OmO or Astra, pass the absolute path of a [compatible adapter](docs/incidents.md#adapter-protocol) to `--ai-command`.
+The AI provider proposes a change to one file. MergeCue verifies it locally. To connect your preferred provider, pass the absolute path of a [compatible adapter](docs/incidents.md#adapter-protocol) to `--ai-command`.
 
 Return `X-MergeCue-Version` even on failed health checks. Use the recorded version or the full commit SHA. GitHub imports use the full SHA. A match is a clue to the cause. Timing alone cannot authorize a repair.
 
