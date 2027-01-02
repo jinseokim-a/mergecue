@@ -2,6 +2,7 @@ import { parseArgs } from 'node:util';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { initialState } from './model.mjs';
+import { requireCommand } from './adviser.mjs';
 import { validateProbe } from './probe.mjs';
 
 export const opsHelp = `MergeCue · Deployment and incident commands
@@ -10,7 +11,7 @@ export const opsHelp = `MergeCue · Deployment and incident commands
   mergecue deploy --service NAME --env ENV --github OWNER/REPO [--limit 10]
   mergecue watch --service NAME --env ENV --url https://example.org/health [--port 0]
   mergecue report --service NAME --env ENV [--html report.html]
-  mergecue repair --service NAME --env ENV --incident ID --repo DIR --file src/app.js
+  mergecue repair --service NAME --env ENV --incident ID --repo DIR --file src/app.js --ai-command PATH
   mergecue demo --incident [--html incident.html]
 
 All commands except the demo accept --state DIR, --format text|json and --help.
@@ -25,10 +26,12 @@ watch     GET one health URL. 2xx is healthy. Send X-MergeCue-Version on failure
           --format json streams one JSON event per line. Ctrl+C stops the watch.
 report    Also accepts --format markdown, --html FILE and --force.
 repair    Needs an open, version-matched incident and a local deployed commit.
-          Sends the selected source and optional test to OmO or --ai-command PATH.
+          New edits require --ai-command PATH or MERGECUE_AI_COMMAND. The adapter
+          receives the selected source and optional test. Use an absolute path.
           Default verification checks imports. --test FILE runs regression tests
           inside a preloaded Docker image. --branch creates a new local branch.
-          To opt in during watch, use --auto-repair --repo DIR --file FILE.
+          To opt in during watch, add --auto-repair --repo DIR --file FILE
+          and configure the adapter as above.
           No push, checkout, production write, or automatic incident resolution.
 `;
 
@@ -115,8 +118,10 @@ export function parseOps([command, ...args]) {
   if (command === 'repair' || v['auto-repair']) {
     if (command === 'repair' && !v.incident) throw new Error('Provide --incident ID from a report.');
     if (!v.repo || !v.file) throw new Error('Repair requires an explicit --repo and --file.');
+    const adapter = v['ai-command'] ?? process.env.MERGECUE_AI_COMMAND;
+    if (command === 'watch' || !v.branch) requireCommand(adapter);
     result.fix = { cwd: v.repo, file: v.file, test: v.test, branch: Boolean(v.branch),
-      incidentId: v.incident, command: v['ai-command'] };
+      incidentId: v.incident, command: adapter };
   }
   return result;
 }

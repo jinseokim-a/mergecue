@@ -57,26 +57,16 @@ test('timeout and cancellation end the child and remove temporary resources', as
   await assert.rejects(requestEdit(context, { command, signal: controller.signal }), { name: 'AbortError' });
 });
 
-test('OmO JSON events accept one terminal edit after a short intent note and refuse model fallback', async t => {
-  const env = process.env.PATH;
-  const fake = executable(t, '', 'omo');
-  const writeEvent = (text, model = 'gpt-6.3-astra', prefix = '') => {
-    const event = JSON.stringify({
-      type: 'message_end', message: { role: 'assistant', stopReason: 'stop', model, content: [{ type: 'text', text }] },
-    });
-    writeFileSync(fake, '#!' + process.execPath + '\n' +
-      "const args = process.argv.slice(2); if (!['--no-tools','--no-session','--no-context-files','--no-extensions','--no-skills','xhigh','chatgpt-subscription/gpt-6.3-astra'].every(a=>args.includes(a))) process.exit(3);\n" +
-      'console.log(' + JSON.stringify(prefix + event) + ');');
-  };
-  process.env.PATH = join(fake, '..') + ':' + env;
-  t.after(() => { process.env.PATH = env; });
-  const good = '{"before":"one","after":"two"}';
-  writeEvent('Here is a proposed edit.' + good);
-  assert.deepEqual(await requestEdit(context), { before: 'one', after: 'two' });
-  writeEvent(good + good);
-  await assert.rejects(requestEdit(context), /valid before/);
-  writeEvent(good, 'different-model');
-  await assert.rejects(requestEdit(context), /configured model/);
-  writeEvent(good, undefined, '{"type":"thinking_level_clamped"}\n');
-  await assert.rejects(requestEdit(context), /xhigh/);
+test('new edits require an explicit adapter and never try an unrelated program from PATH', async () => {
+  await assert.rejects(requestEdit(context), /requires --ai-command/);
+});
+
+test('an adapter must return a single edit, without event envelopes or competing edits', async t => {
+  const edit = JSON.stringify({ before: 'one', after: 'two' });
+  for (const output of [edit + edit, 'commentary ' + edit, JSON.stringify({ result: edit })]) {
+    const command = executable(t, 'console.log(' + JSON.stringify(output) + ');');
+    await assert.rejects(requestEdit(context, { command }), /valid before/);
+  }
+  const command = executable(t, 'console.log(' + JSON.stringify(edit) + ');');
+  assert.deepEqual(await requestEdit(context, { command }), { before: 'one', after: 'two' });
 });

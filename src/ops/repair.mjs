@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { openRepository } from '../git.mjs';
-import { MODEL, requestEdit, validateCommand } from './adviser.mjs';
+import { requestEdit, requireCommand, validateCommand } from './adviser.mjs';
 import { recordRepair } from './model.mjs';
 import * as patches from './patch.mjs';
 import { readReceipt, saveReceipt } from './receipts.mjs';
@@ -56,7 +56,7 @@ function claim(state, request) {
   }
   return recordRepair(state, {
     id: request.id, incidentId: request.incidentId, deploymentId: deployment.id, at: Date.now(),
-    file: request.file, model: request.command ? 'external-command' : MODEL,
+    file: request.file, model: request.command ? 'external-command' : 'in-process',
     status: 'pending', reason: 'Reproducing the failure and checking the proposed edit.',
   });
 }
@@ -127,6 +127,8 @@ export async function repairIncident(options, { propose = requestEdit, run = run
       ['verified', 'applied'].includes(r.status));
     if (prior) return resume(options, prior, state, run);
   }
+  // Applying an existing verified patch above needs no provider.
+  if (propose === requestEdit) requireCommand(command);
   const id = 'fix-' + randomUUID().replaceAll('-', '').slice(0, 20);
   const claimed = await store.update(s => claim(s, { id, incidentId, file, command }));
   const pending = claimed.repairs.find(r => r.id === id);

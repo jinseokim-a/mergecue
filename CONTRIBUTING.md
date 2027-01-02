@@ -29,7 +29,7 @@ Send a focused pull request explaining the behavior and the checks you ran. Do n
 
 ## Reproduce a release archive
 
-Run `npm ci --ignore-scripts`, `npm run check`, `npm test` and `node scripts/site.mjs --check`. Then run `npm run pack:release`. The generated archive bundles runtime dependencies only. Verify it from a separate empty directory using `npm install --offline --ignore-scripts /path/to/mergecue-0.3.0.tgz`.
+Run `npm ci --ignore-scripts`, `npm run check`, `npm test` and `node scripts/site.mjs --check`. Then run `npm run pack:release`. The generated archive bundles runtime dependencies only. Verify it from a separate empty directory using `npm install --offline --ignore-scripts /path/to/mergecue-0.4.0.tgz`.
 
 ## Incident tests
 

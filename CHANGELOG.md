@@ -1,10 +1,15 @@
 # Changelog
 
+## 0.4.0 · 2027-01-02
+
+- New repairs require a trusted local adapter. Choose an absolute path with `--ai-command` or `MERGECUE_AI_COMMAND`. Existing verified patches can still be applied without generating a new edit.
+- Pass requests over standard input with an isolated working directory and temporary home. Fail before recording a new attempt if the adapter is missing.
+
 ## 0.3.0 · 2026-12-31
 
 - Add foreground HTTP monitoring, consecutive-failure and recovery thresholds, live loopback dashboards and offline incident reports.
 - Record successful manual deployments or import GitHub deployment statuses. Match the service, environment, observed version and first failure time. Mark insufficient evidence explicitly.
-- Add optional OmO and local-command repair providers. Verify a one-file import change statically, or run a selected regression in offline Docker against a deployed snapshot. Save a patch and optionally create a local branch.
+- Add optional repair generation and support for local adapters. Verify a one-file import change statically, or run a selected regression in offline Docker against a deployed snapshot. Save a patch and optionally create a local branch.
 - Keep pending, verified, locally applied and recovered states separate. Reconcile interrupted branch creation without reissuing a model request.
 - Add a replayable incident example, browser tests and Docker verification on Linux CI.
 

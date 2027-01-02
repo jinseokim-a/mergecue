@@ -23,14 +23,14 @@
 원하는 예제의 명령을 실행하고 생성된 HTML 파일을 브라우저에서 여세요. 장애 대응 데모는 모의 응답과 미리 저장한 수정안을 사용합니다. 두 데모 모두 AI를 호출하지 않습니다.
 
 ```sh
-npx --yes github:jinseokim-a/mergecue#v0.3.0 demo --html demo.html
-npx --yes github:jinseokim-a/mergecue#v0.3.0 demo --incident --html incident.html
+npx --yes github:jinseokim-a/mergecue#v0.4.0 demo --html demo.html
+npx --yes github:jinseokim-a/mergecue#v0.4.0 demo --incident --html incident.html
 ```
 
-계속 사용하려면 [mergecue-0.3.0.tgz](https://github.com/jinseokim-a/mergecue/releases/download/v0.3.0/mergecue-0.3.0.tgz)를 내려받고 **다운로드한 폴더에서** 다음 명령을 실행하세요. 설치 파일에 분석기와 필요한 패키지가 들어 있어 오프라인으로 설치할 수 있습니다.
+계속 사용하려면 [mergecue-0.4.0.tgz](https://github.com/jinseokim-a/mergecue/releases/download/v0.4.0/mergecue-0.4.0.tgz)를 내려받고 **다운로드한 폴더에서** 다음 명령을 실행하세요. 설치 파일에 분석기와 필요한 패키지가 들어 있어 오프라인으로 설치할 수 있습니다.
 
 ```sh
-npm install --global --offline --ignore-scripts ./mergecue-0.3.0.tgz
+npm install --global --offline --ignore-scripts ./mergecue-0.4.0.tgz
 mergecue --version
 mergecue demo
 mergecue demo --fixed
@@ -65,7 +65,7 @@ mergecue deploy --service mergecue --env github-pages --github jinseokim-a/merge
 
 ### AI로 코드 수정안 생성하기 (선택 사항)
 
-AI가 파일 하나의 수정안을 제안하면 MergeCue가 로컬에서 검증합니다. 원하는 AI 제공자를 연결하려면 `--ai-command`에 [호환 어댑터](incidents.md#adapter-protocol)의 절대 경로를 지정하세요.
+새 수정안을 만들 때는 [호환 어댑터](incidents.md#adapter-protocol)의 실행 파일 절대 경로를 `--ai-command`로 지정하거나 `MERGECUE_AI_COMMAND` 환경 변수에 설정하세요. 두 값을 모두 지정하면 명령행 옵션이 우선합니다. MergeCue는 제안된 변경을 로컬에서 검증합니다. 이미 검증한 패치를 다시 적용할 때는 AI가 필요 없습니다.
 
 상태 확인에 실패한 응답에도 `X-MergeCue-Version` 헤더로 배포 버전이나 전체 커밋 SHA를 보내세요. GitHub에서 이력을 가져온 경우 전체 SHA를 사용합니다. 버전 일치는 원인 후보를 좁히는 단서입니다. 배포 시각만 가까운 경우에는 자동 수정을 시도하지 않습니다.
 
@@ -73,12 +73,13 @@ AI가 파일 하나의 수정안을 제안하면 MergeCue가 로컬에서 검증
 
 ```sh
 mergecue repair --service invoices --env production \
-  --incident incident-1798621510000 --repo . --file src/invoice.mjs --branch
+  --incident incident-1798621510000 --repo . --file src/invoice.mjs --branch \
+  --ai-command /absolute/path/to/adapter
 ```
 
 - 기본 검증은 정적 import 오류를 재현한 뒤 수정 후 다시 검사합니다. 로직 오류라면 `--test test/pricing.test.mjs`를 추가하세요. 배포한 커밋의 회귀 테스트가 수정 전 실패하고 수정 후 통과해야 합니다. 로컬 Docker에서 실행하므로 `node:24-bookworm-slim` 이미지를 미리 받아두세요.
 - 검증된 패치는 로컬에 비공개로 저장합니다. `--branch`를 추가하면 기존 작업 파일과 스테이징 상태를 유지하면서 배포한 커밋에서 새 로컬 브랜치를 만듭니다. 원격 푸시와 병합, 배포는 사용자가 결정하고 실행합니다.
-- 감시 중 자동 수정을 시도하려면 `watch`에 `--auto-repair --repo . --file src/invoice.mjs`를 추가하세요. 먼저 전송할 소스와 제공자 이용료를 확인하세요.
+- 감시 중 자동 수정을 시도하려면 `watch`에 `--auto-repair --repo . --file src/invoice.mjs --ai-command /absolute/path/to/adapter`를 추가하세요. 먼저 전송할 소스와 제공자 이용료를 확인하세요.
 - 기본 저장 위치는 `~/.local/state/mergecue`입니다. `XDG_STATE_HOME` 또는 `--state DIR`로 변경하면 관련 명령에 같은 설정을 사용하세요.
 
 [상세 운영 가이드](incidents.md) · [개인정보 및 보안](../SECURITY.md)
@@ -156,7 +157,7 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - uses: jinseokim-a/mergecue@v0.3.0
+      - uses: jinseokim-a/mergecue@v0.4.0
         id: cue
         with:
           pull-requests: ${{ inputs.prs }}

@@ -9,8 +9,7 @@ import { serviceStore } from '../src/ops/commands.mjs';
 import { observe, recordDeployment } from '../src/ops/model.mjs';
 import { createLab } from '../src/ops/replay.mjs';
 
-// This edit was returned by OmO for the two failing pricing assertions. Replay
-// it without an API key, while exercising actual Git and Docker end to end.
+// Replay the pricing fix with real Git and Docker, without an external service.
 test('runtime repair CLI replays an edit against deployed data and commits only the verified source', {
   skip: process.env.MERGECUE_DOCKER_TEST !== '1', timeout: 120_000,
 }, async t => {

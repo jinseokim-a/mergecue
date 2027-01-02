@@ -11,7 +11,7 @@ const step = (state, sample) => observe(state, sample, { failures: 1, recoveries
 const reload = state => validateState(JSON.parse(JSON.stringify(state)));
 const opened = () => step(recordDeployment(empty(), release()), fail(10, 'v1'));
 const repair = state => ({ id: 'r', incidentId: state.incidents[0].id, deploymentId: 'd', at: 12,
-  status: 'pending', model: 'gpt-6.3-astra', file: 'src/app.ts', reason: 'Awaiting verification.' });
+  status: 'pending', model: 'external-command', file: 'src/app.ts', reason: 'Awaiting verification.' });
 
 function match(state) {
   const { kind, deploymentId, ageMs } = state.incidents.at(-1).attribution;

@@ -180,3 +180,13 @@ test('recovery during a slow baseline prevents sending any source to the provide
   assert.equal(store.read().repairs[0].status, 'failed');
   assert.deepEqual(readdirSync(store.artifacts), []);
 });
+
+test('no configured adapter leaves no failed claim and still allows a verified patch to be applied', async t => {
+  const { store, options } = await fixture(t);
+  await assert.rejects(repairIncident({ ...options, branch: true }), /requires --ai-command/);
+  assert.equal(store.read().repairs.length, 0);
+  const saved = await repairIncident(options, { propose: () => exampleEdit });
+  const applied = await repairIncident({ ...options, branch: true });
+  assert.equal(applied.repair.id, saved.repair.id);
+  assert.equal(applied.repair.status, 'applied');
+});

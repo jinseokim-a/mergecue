@@ -23,14 +23,14 @@
 以下のどちらかのコマンドを実行し、生成された HTML ファイルをブラウザで開いてください。インシデントのリプレイでは、模擬的な HTTP チェックと記録済みの編集内容を使います。どちらのデモも AI プロバイダーにリクエストを送りません。
 
 ```sh
-npx --yes github:jinseokim-a/mergecue#v0.3.0 demo --html demo.html
-npx --yes github:jinseokim-a/mergecue#v0.3.0 demo --incident --html incident.html
+npx --yes github:jinseokim-a/mergecue#v0.4.0 demo --html demo.html
+npx --yes github:jinseokim-a/mergecue#v0.4.0 demo --incident --html incident.html
 ```
 
-繰り返し使う場合は、[mergecue-0.3.0.tgz](https://github.com/jinseokim-a/mergecue/releases/download/v0.3.0/mergecue-0.3.0.tgz) をダウンロードし、保存先のディレクトリで次のコマンドを実行してください。アーカイブにはパーサーとその依存パッケージが同梱されているため、オフラインでインストールできます。
+繰り返し使う場合は、[mergecue-0.4.0.tgz](https://github.com/jinseokim-a/mergecue/releases/download/v0.4.0/mergecue-0.4.0.tgz) をダウンロードし、保存先のディレクトリで次のコマンドを実行してください。アーカイブにはパーサーとその依存パッケージが同梱されているため、オフラインでインストールできます。
 
 ```sh
-npm install --global --offline --ignore-scripts ./mergecue-0.3.0.tgz
+npm install --global --offline --ignore-scripts ./mergecue-0.4.0.tgz
 mergecue --version
 mergecue demo
 mergecue demo --fixed
@@ -65,7 +65,7 @@ mergecue deploy --service mergecue --env github-pages --github jinseokim-a/merge
 
 ### AI でコードの修正案を生成する（任意）
 
-AI が 1 ファイルの修正案を提示し、MergeCue がローカルで検証します。利用したい AI プロバイダーを接続するには、`--ai-command` に[対応するアダプター](incidents.md#adapter-protocol)の絶対パスを指定してください。
+新しい修正案を作るには、[互換アダプター](incidents.md#adapter-protocol)の絶対パスを `--ai-command` で指定するか、環境変数 `MERGECUE_AI_COMMAND` に設定してください。両方ある場合はコマンドラインの指定が優先されます。MergeCue が修正内容をローカルで検証します。検証済みのパッチを再適用するときはプロバイダー不要です。
 
 ヘルスチェックに失敗したときも、レスポンスに `X-MergeCue-Version` ヘッダーを含めてください。値には記録したバージョンか、コミットの完全な SHA を使います。GitHub からインポートしたデプロイでは完全な SHA を使います。バージョンの一致は原因を探る手がかりになります。デプロイと障害発生のタイミングだけを根拠に修正を許可することはできません。
 
@@ -73,12 +73,13 @@ AI が 1 ファイルの修正案を提示し、MergeCue がローカルで検�
 
 ```sh
 mergecue repair --service invoices --env production \
-  --incident incident-1798621510000 --repo . --file src/invoice.mjs --branch
+  --incident incident-1798621510000 --repo . --file src/invoice.mjs --branch \
+  --ai-command /absolute/path/to/adapter
 ```
 
 - デフォルトのチェックでは、静的インポートのエラーを再現し、修正後にもう一度解析します。ロジックの不具合を検証するには、`--test test/pricing.test.mjs` を追加してください。コミット済みの回帰テストが、ローカルの Docker コンテナ内で修正前には失敗し、修正後には成功する必要があります。`node:24-bookworm-slim` イメージをあらかじめローカルに読み込んでおいてください。
 - 検証済みのパッチはローカルに保存されます。`--branch` を指定すると、現在のチェックアウトやステージング領域を変更せずに、デプロイしたコミットを起点とするローカルブランチも作成します。MergeCue が修正をプッシュ、マージ、デプロイすることはありません。
-- 自動で修正を試すには、`watch` に `--auto-repair --repo . --file src/invoice.mjs` を追加してください。共有するデータと、プロバイダーの利用で発生しうる料金を事前に確認してください。
+- 自動で修正を試すには、`watch` に `--auto-repair --repo . --file src/invoice.mjs --ai-command /absolute/path/to/adapter` を追加してください。共有するデータと、プロバイダーの利用で発生しうる料金を事前に確認してください。
 - デフォルトでは、状態を `~/.local/state/mergecue` に保存します。保存先を変更するには `XDG_STATE_HOME` を設定するか、すべてのコマンドで同じ `--state DIR` を指定してください。
 
 [インシデント対応ガイド](incidents.md) · [プライバシーとセキュリティ](../SECURITY.md)
@@ -156,7 +157,7 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - uses: jinseokim-a/mergecue@v0.3.0
+      - uses: jinseokim-a/mergecue@v0.4.0
         id: cue
         with:
           pull-requests: ${{ inputs.prs }}

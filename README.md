@@ -23,14 +23,14 @@ The two browser demos above need no installation or account. To run the CLI, use
 Run either example, then open the generated HTML file in your browser. The incident replay uses simulated HTTP checks and a recorded edit. Neither demo calls an AI provider.
 
 ```sh
-npx --yes github:jinseokim-a/mergecue#v0.3.0 demo --html demo.html
-npx --yes github:jinseokim-a/mergecue#v0.3.0 demo --incident --html incident.html
+npx --yes github:jinseokim-a/mergecue#v0.4.0 demo --html demo.html
+npx --yes github:jinseokim-a/mergecue#v0.4.0 demo --incident --html incident.html
 ```
 
-For repeated use, download [mergecue-0.3.0.tgz](https://github.com/jinseokim-a/mergecue/releases/download/v0.3.0/mergecue-0.3.0.tgz) and run these commands in the download directory. The archive bundles the parser and its dependencies for offline installation.
+For repeated use, download [mergecue-0.4.0.tgz](https://github.com/jinseokim-a/mergecue/releases/download/v0.4.0/mergecue-0.4.0.tgz) and run these commands in the download directory. The archive bundles the parser and its dependencies for offline installation.
 
 ```sh
-npm install --global --offline --ignore-scripts ./mergecue-0.3.0.tgz
+npm install --global --offline --ignore-scripts ./mergecue-0.4.0.tgz
 mergecue --version
 mergecue demo
 mergecue demo --fixed
@@ -65,7 +65,7 @@ mergecue deploy --service mergecue --env github-pages --github jinseokim-a/merge
 
 ### Generate a code fix with AI (optional)
 
-The AI provider proposes a change to one file. MergeCue verifies it locally. To connect your preferred provider, pass the absolute path of a [compatible adapter](docs/incidents.md#adapter-protocol) to `--ai-command`.
+To generate a new edit, choose a [compatible local adapter](docs/incidents.md#adapter-protocol). Pass its absolute executable path with `--ai-command` or set `MERGECUE_AI_COMMAND`. The flag takes precedence. MergeCue verifies the proposed change locally. Replaying a saved, verified patch needs no provider.
 
 Return `X-MergeCue-Version` even on failed health checks. Use the recorded version or the full commit SHA. GitHub imports use the full SHA. A match is a clue to the cause. Timing alone cannot authorize a repair.
 
@@ -73,12 +73,13 @@ Return `X-MergeCue-Version` even on failed health checks. Use the recorded versi
 
 ```sh
 mergecue repair --service invoices --env production \
-  --incident incident-1798621510000 --repo . --file src/invoice.mjs --branch
+  --incident incident-1798621510000 --repo . --file src/invoice.mjs --branch \
+  --ai-command /absolute/path/to/adapter
 ```
 
 - The default check reproduces a static import error and runs the analysis again after the edit. For a logic bug, add `--test test/pricing.test.mjs`. The committed regression must fail before and pass after the edit in a local Docker container. Preload `node:24-bookworm-slim` first.
 - MergeCue saves the verified patch locally. `--branch` also creates a local branch from the deployed commit without changing your checkout or staging area. MergeCue never pushes, merges or deploys the fix.
-- To try a repair automatically, add `--auto-repair --repo . --file src/invoice.mjs` to `watch`. Review the data you will share and any provider costs first.
+- To try a repair automatically, add `--auto-repair --repo . --file src/invoice.mjs --ai-command /absolute/path/to/adapter` to `watch`. Review the data you will share and any provider costs first.
 - The default state directory is `~/.local/state/mergecue`. Set `XDG_STATE_HOME` or use `--state DIR` consistently across commands.
 
 [Incident guide](docs/incidents.md) · [Privacy and security](SECURITY.md)
@@ -156,7 +157,7 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - uses: jinseokim-a/mergecue@v0.3.0
+      - uses: jinseokim-a/mergecue@v0.4.0
         id: cue
         with:
           pull-requests: ${{ inputs.prs }}

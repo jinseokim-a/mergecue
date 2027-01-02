@@ -5,5 +5,3 @@ node_modules/
 coverage/
 .mergecue/
 mergecue-report.*
-
-.omo/

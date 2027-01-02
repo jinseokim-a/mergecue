@@ -87,13 +87,14 @@ A match does not prove causation. Check your application logs and other service 
 
 The following commands are opt-in. They send selected source text to an AI provider. Read the [privacy notes](../SECURITY.md) before using private code.
 
-By default the provider is the user's installed and authenticated OmO CLI, invoked in print mode with GPT-6.3 Astra at `xhigh`. No provider is contacted by the ordinary PR checker, monitoring alone, reports or replay. To use an alternate local integration, pass `--ai-command /absolute/path/to/adapter`.
+Pass the absolute path of a trusted executable with `--ai-command`. To reuse it, set `MERGECUE_AI_COMMAND` in your local shell. The explicit flag takes precedence. If no adapter is configured, a new repair stops before requesting an edit. Applying an existing verified patch with `--branch` works without a provider. Checking pull requests, monitoring alone, reading reports and replaying examples do not call the adapter.
 
 Supply the actual incident ID from the report. The incident must still be failing and have an exact deployment match. A local clone containing that immutable SHA is required. The deployed revision can differ from the currently checked-out branch.
 
 ```sh
 mergecue repair --service invoices --env production \
-  --incident incident-1798621510000 --repo . --file src/invoice.mjs
+  --incident incident-1798621510000 --repo . --file src/invoice.mjs \
+  --ai-command /absolute/path/to/adapter
 ```
 
 The default import check requires a fully checked consumer with an existing static import failure. It allows one change to the failing import, preserving local binding names. It re-runs the analyzer and rejects new errors or coverage gaps. The check does not establish business logic correctness.
@@ -108,7 +109,8 @@ For a logic bug, add `--test test/pricing.test.mjs`. The selected test must alre
 docker pull node:24-bookworm-slim
 mergecue repair --service invoices --env production \
   --incident incident-1798621510000 --repo . \
-  --file src/pricing.mjs --test test/pricing.test.mjs --branch
+  --file src/pricing.mjs --test test/pricing.test.mjs --branch \
+  --ai-command /absolute/path/to/adapter
 ```
 
 The same selected test must fail before inference and pass afterward with the same test count. Missing tests, skipped tests, startup failures, timeouts and inconsistent summaries are rejected. This mode sends the test source and selected application file to the provider. It needs a local Docker daemon with the standard socket. The CLI never pulls an image itself or falls back to host execution.
@@ -118,7 +120,8 @@ The same selected test must fail before inference and pass afterward with the sa
 ```sh
 mergecue watch --service invoices --env production \
   --url http://127.0.0.1:8080/health --port 0 \
-  --auto-repair --repo . --file src/invoice.mjs --branch
+  --auto-repair --repo . --file src/invoice.mjs --branch \
+  --ai-command /absolute/path/to/adapter
 ```
 
 Only add `--auto-repair` if you approve sending that specific file from a matched deployed revision to the configured provider. Provider usage limits and charges can apply. Select a regression test with `--test` when needed. An unmatched incident is deferred. If a matching deployment is later imported, the next failing probe can start verification. The monitor does not retry failed AI calls indefinitely. An explicit `repair` command can retry a failed attempt.

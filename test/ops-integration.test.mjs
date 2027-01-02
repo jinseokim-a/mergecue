@@ -163,3 +163,25 @@ test('report strings remain data, including branch-like markup and Markdown fenc
   assert.ok(formatState(state, 'markdown').includes('`` ' + state.service + ' ``'));
   assert.deepEqual(JSON.parse(formatState(state, 'json')), state);
 });
+
+test('new repairs require a trusted adapter, with the explicit flag taking precedence', t => {
+  const previous = process.env.MERGECUE_AI_COMMAND;
+  t.after(() => {
+    if (previous === undefined) delete process.env.MERGECUE_AI_COMMAND;
+    else process.env.MERGECUE_AI_COMMAND = previous;
+  });
+  delete process.env.MERGECUE_AI_COMMAND;
+  const fields = ['--service', 'site', '--env', 'qa', '--repo', '.', '--file', 'src/a.js'];
+  const manual = ['repair', ...fields, '--incident', 'sample'];
+  const automatic = ['watch', ...fields, '--url', 'http://127.0.0.1:8080/', '--auto-repair'];
+  assert.equal(parseOps([...manual, '--branch']).fix.command, undefined);
+  for (const argv of [manual, automatic]) {
+    delete process.env.MERGECUE_AI_COMMAND;
+    assert.throws(() => parseOps(argv), /requires --ai-command/);
+    process.env.MERGECUE_AI_COMMAND = './untrusted';
+    assert.throws(() => parseOps(argv), /absolute path/);
+    process.env.MERGECUE_AI_COMMAND = '/opt/bin/adapter';
+    assert.equal(parseOps(argv).fix.command, '/opt/bin/adapter');
+    assert.equal(parseOps([...argv, '--ai-command', '/opt/bin/other']).fix.command, '/opt/bin/other');
+  }
+});
